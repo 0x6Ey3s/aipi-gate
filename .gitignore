@@ -1,0 +1,12 @@
+# Private data: never commit these
+secrets.json
+data/
+# Downloaded by scripts/download_models.py
+models/*
+!models/minifasnet_v2_80x80.onnx
+!models/README.md
+!models/LICENSE-minifasnet
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

@@ -1,0 +1,181 @@
+"""The main program: waits for motion, checks the visitor, reports the result."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from datetime import datetime
+
+from .camera import Camera, CameraError
+from .config import Config, Secrets
+from .decision import Decision
+from .display import Display, DisplayServer
+from .door import Door, Vision, Visit
+from .hardware import Hardware, night_light
+from .journal import Journal
+from .people import People
+from .remote import RemoteControl
+from .telegram import AlertSender, TelegramClient
+
+log = logging.getLogger(__name__)
+
+_SCREEN = {
+    Decision.GRANTED: ("granted", "ACCESS GRANTED"),
+    Decision.UNKNOWN: ("refused", "ACCESS REFUSED"),
+    Decision.HIDDEN: ("refused", "ACCESS REFUSED: show your face"),
+    Decision.PHOTO: ("refused", "ACCESS REFUSED"),
+    Decision.SEVERAL: ("refused", "One person at a time, please"),
+    Decision.CAMERA_FAULT: ("refused", "Out of order: call the guard"),
+}
+
+
+class App:
+    _REMOTE_ALERT_EVERY = 30  # seconds: an attacker must not flood Telegram
+    _DARK_IMAGE = 45  # average brightness (0-255), used without a light sensor
+
+    def __init__(self, config: Config, secrets: Secrets, hardware: Hardware, expected: str | None = None):
+        self._config = config
+        self._hardware = hardware
+        self._expected = expected
+        self._stop = threading.Event()
+        self._armed = threading.Event()
+        self._armed.set()
+        self._camera_ok = True
+        self._last_remote_alert = float("-inf")
+        self._journal = Journal(config.storage.path, config.storage.keep_days)
+        self._people = People(config.storage.path / "people")
+        self._display = Display()
+        self._camera = Camera(config.camera)
+        self._vision = Vision(config)
+        self._door = Door(config, self._camera, self._vision, self._people, self._display)
+        client = TelegramClient(secrets.telegram_token, secrets.telegram_chat_id) if secrets.telegram_ready else None
+        self._alerts = AlertSender(client)
+        self._server = DisplayServer(
+            config.display, self._display, RemoteControl(secrets.remote_password), self._on_order, self._on_refused
+        )
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def run(self) -> None:
+        if not self._people.names:
+            log.warning("No employee is registered: everyone will be refused. Use: python -m aipigate enroll NAME")
+        self._server.start()
+        log.info("Screen: http://<address of the Pi>:%d", self._server.port)
+        try:
+            with self._camera:
+                self._warm_up()
+                log.info("AiPi Gate is ready. Employees: %s", ", ".join(self._people.names) or "none")
+                self._loop()
+        finally:
+            self._server.close()
+            self._alerts.close()
+
+    def _warm_up(self) -> None:
+        self._display.show("wait", "Starting, please wait")
+        try:
+            self._camera.next_frame(timeout=15)  # opening a webcam takes a few seconds
+        except CameraError:
+            self._camera_fault()
+        self._stop.wait(self._config.gpio.pir_warmup_seconds)
+
+    def _loop(self) -> None:
+        next_purge = 0.0
+        while not self._stop.is_set():
+            if time.monotonic() >= next_purge:
+                self._journal.purge()
+                next_purge = time.monotonic() + 3600
+            self._watch_camera()
+            if self._camera_ok:
+                self._display.show("idle", "Welcome" if self._armed.is_set() else "Alarm off")
+            if self._hardware.wait_for_motion(timeout=1.0) and self._armed.is_set():
+                self._handle_visit()
+                self._stop.wait(self._config.storage.pause_seconds)
+
+    def _watch_camera(self) -> None:
+        """Report a camera fault once, and its return once."""
+        healthy = self._camera.healthy()
+        if healthy == self._camera_ok:
+            return
+        if healthy:
+            self._camera_ok = True
+            log.info("The camera works again")
+            self._alerts.send("Camera repaired: the door works again.")
+        else:
+            self._camera_fault()
+
+    def _camera_fault(self) -> None:
+        if self._camera_ok:
+            self._camera_ok = False
+            self._report(Visit(Decision.CAMERA_FAULT, detail="no image received"))
+        self._display.show(*_SCREEN[Decision.CAMERA_FAULT])
+
+    def _is_dark(self) -> bool:
+        dark = self._hardware.is_dark()
+        return float(self._camera.next_frame().mean()) < self._DARK_IMAGE if dark is None else dark
+
+    def _handle_visit(self) -> None:
+        log.info("Motion detected")
+        try:
+            dark = self._is_dark()
+            with night_light(self._hardware, dark):
+                if dark:
+                    self._stop.wait(0.7)  # let the webcam adapt to the light
+                visit = self._door.check_visitor()
+        except CameraError:
+            self._camera_fault()
+            return
+        self._report(visit)
+
+    def _report(self, visit: Visit) -> None:
+        """Screen first, then journal and alert: the visitor must not wait."""
+        decision = visit.decision
+        if decision in _SCREEN:
+            kind, text = _SCREEN[decision]
+            self._display.show(kind, f"{text}: {visit.name}" if decision is Decision.GRANTED else text)
+        log.info("DECISION: %s %s (%.1f s) %s", decision.value, visit.name or "", visit.seconds, visit.detail)
+        photo = None
+        if decision.is_alert and visit.image is not None:
+            photo = self._journal.save_photo(visit.image, decision.value)
+        self._journal.add(
+            decision.value,
+            visit.name,
+            visit.score,
+            visit.live_score,
+            visit.seconds,
+            visit.detail,
+            photo,
+            self._expected,
+        )
+        if decision.is_alert:
+            self._alerts.send(self._alert_text(visit), photo)
+
+    @staticmethod
+    def _alert_text(visit: Visit) -> str:
+        lines = [visit.decision.title, f"Time: {datetime.now():%d/%m/%Y %H:%M:%S}"]
+        if visit.detail:
+            lines.append(f"Reason: {visit.detail}")
+        if visit.decision is Decision.PHOTO and visit.name:
+            lines.append(f"Face shown: {visit.name}")
+        return "\n".join(lines)
+
+    def _on_order(self, order: str) -> str:
+        if order == "arm":
+            self._armed.set()
+        elif order == "disarm":
+            self._armed.clear()
+        state = "armed" if self._armed.is_set() else "disarmed"
+        if order != "status":
+            log.info("Remote order accepted: %s", order)
+            self._journal.add(f"remote_{order}")
+            self._alerts.send(f"Remote order accepted: the alarm is now {state}.")
+        return state
+
+    def _on_refused(self, address: str, reason: str) -> None:
+        log.warning("Remote order refused from %s: %s", address, reason)
+        self._journal.add(Decision.REMOTE_REFUSED.value, detail=f"{address}: {reason}")
+        now = time.monotonic()
+        if now - self._last_remote_alert >= self._REMOTE_ALERT_EVERY:
+            self._last_remote_alert = now
+            self._alerts.send(f"{Decision.REMOTE_REFUSED.title}\nFrom: {address}\nReason: {reason}")

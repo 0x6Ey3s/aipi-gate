@@ -1,0 +1,43 @@
+# AiPi Gate settings. Passwords and tokens are NOT here: they live in secrets.json.
+
+[camera]
+source = 0              # 0 = first USB webcam; or a path "/dev/video0", a URL, or a video file
+width = 1280
+height = 720
+fps = 30
+
+[gpio]                  # BCM numbers, same wiring as the specification
+pir_pin = 17
+led_pin = 27
+ldr_pin = 4
+ldr_type = "capacitor"  # "capacitor" (2-leg LDR), "module" (DO pin) or "none" (use the camera image)
+dark_below = 0.20       # capacitor mode: 0 = dark, 1 = bright. Tune with: python -m aipigate light
+module_dark_level = 1   # module mode: value read on DO when it is dark
+pir_warmup_seconds = 60
+
+[recognition]
+photos = 5              # photos analysed for one decision
+min_votes = 3           # how many photos must agree
+threshold = 0.50        # higher = stricter
+unsure_above = 0.36     # between this and threshold: take 5 more photos
+min_face_px = 90        # smaller faces are people in the background
+approach_seconds = 8    # time allowed to come and face the camera
+
+[liveness]
+steps = 2               # number of random head turns
+seconds_per_step = 5
+turn = 0.20             # how far the nose must move between the eyes
+min_depth = 0.20        # how far the nose must stand out: about 0 on a flat photo, 0.4 on a head
+attempts = 2
+photo_check = true      # second layer: neural network that recognises photos and screens
+min_live_score = 0.40   # check your own score with: python -m aipigate live-check
+mirrored = false        # set true only if left and right are swapped
+
+[display]
+host = "0.0.0.0"
+port = 8080
+
+[storage]
+data_dir = "data"
+keep_days = 7           # incident photos older than this are deleted
+pause_seconds = 5       # pause after each decision

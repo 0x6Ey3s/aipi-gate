@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiPi Gate</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center;
+         gap: 4vh; padding: 4vw; box-sizing: border-box; text-align: center;
+         font-family: system-ui, sans-serif; color: #fff; background: #26323d; }
+  #sign { font-size: 26vmin; line-height: 1; font-weight: 700; }
+  #text { font-size: 7vmin; font-weight: 600; margin: 0; }
+  .look, .left, .right { background: #0b4f8a; }
+  .granted { background: #0d6b3a; }
+  .refused { background: #a11919; }
+  .wait, .offline { background: #6b4a00; }
+</style>
+</head>
+<body>
+<div id="sign" aria-hidden="true"></div>
+<p id="text" role="status">Connecting</p>
+<script>
+  // The screen faces the visitor, so "left" on the screen is also the visitor's left.
+  const signs = { idle: "", look: "\u25CE", left: "\u2190", right: "\u2192", granted: "\u2713",
+                  refused: "\u2715", wait: "\u2026", offline: "!" };
+  function draw(kind, text) {
+    document.body.className = kind;
+    document.getElementById("sign").textContent = signs[kind] ?? "";
+    const line = document.getElementById("text");
+    if (line.textContent !== text) line.textContent = text;
+  }
+  async function refresh() {
+    try {
+      const answer = await fetch("/api/state", { cache: "no-store", signal: AbortSignal.timeout(3000) });
+      const state = await answer.json();
+      draw(state.kind, state.text);
+    } catch {
+      draw("offline", "No connection with the Raspberry Pi");
+    }
+    setTimeout(refresh, 200);
+  }
+  refresh();
+</script>
+</body>
+</html>

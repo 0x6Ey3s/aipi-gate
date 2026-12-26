@@ -1,0 +1,140 @@
+"""The complete program, with a fake visitor, fake sensors and recorded alerts."""
+
+import json
+import threading
+import time
+import urllib.request
+from dataclasses import replace
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from aipigate import app as app_module
+from aipigate.camera import CameraError
+from aipigate.config import Config, DisplayConfig, GpioConfig, Secrets, StorageConfig
+from aipigate.journal import Journal
+from aipigate.people import People
+from aipigate.remote import sign
+from tests.test_door import ALI, STRANGER, Scene
+
+
+class FakeHardware:
+    def __init__(self, dark=False):
+        self.motion = threading.Event()
+        self.dark = dark
+        self.led_log = []
+
+    def wait_for_motion(self, timeout):
+        seen = self.motion.wait(min(timeout, 0.05))
+        self.motion.clear()
+        return seen
+
+    def is_dark(self):
+        return self.dark
+
+    def led(self, on):
+        self.led_log.append(on)
+
+
+class FakeCamera:
+    def __init__(self, scene):
+        self.scene, self.ok = scene, True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def healthy(self):
+        return self.ok
+
+    def next_frame(self, timeout=5):
+        if not self.ok:
+            raise CameraError("unplugged")
+        return self.scene.next_frame()
+
+
+@pytest.fixture
+def door(tmp_path, monkeypatch):
+    """Start the program in a thread. Returns the parts needed by the tests."""
+    People(tmp_path / "people").add("Ali", np.array([ALI] * 5))
+    monkeypatch.setattr(app_module, "Vision", lambda config: SimpleNamespace())
+    config = replace(
+        Config(),
+        gpio=GpioConfig(pir_warmup_seconds=0),
+        display=DisplayConfig("127.0.0.1", 0),
+        storage=StorageConfig(str(tmp_path), pause_seconds=0),
+    )
+    hardware = FakeHardware()
+    app = app_module.App(config, Secrets(remote_password="secret"), hardware, expected="employee")
+    scene = Scene(app._display)
+    camera = FakeCamera(scene)
+    app._camera = app._door._camera = camera
+    app._door._clock = scene.clock
+    app._door._vision = SimpleNamespace(faces=scene, masks=scene, persons=scene, photos=scene)
+    alerts = []
+    app._alerts = SimpleNamespace(send=lambda text, photo=None: alerts.append((text, photo)), close=lambda: None)
+    thread = threading.Thread(target=app.run)
+    thread.start()
+    parts = SimpleNamespace(
+        app=app, hardware=hardware, scene=scene, camera=camera, alerts=alerts, journal=Journal(tmp_path, 7)
+    )
+    yield parts
+    app.stop()
+    thread.join(5)
+    assert not thread.is_alive()
+
+
+def wait_until(condition, seconds=5):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return
+        time.sleep(0.02)
+    raise AssertionError("nothing happened in time")
+
+
+def test_employee_enters_without_alert(door):
+    door.hardware.motion.set()
+    wait_until(lambda: door.journal.last())
+    assert door.journal.last()[0][2:4] == ("granted", "Ali")
+    assert door.alerts == [] and door.journal.trial_counts() == [("employee", "granted", 1)]
+
+
+def test_stranger_at_night(door):
+    door.scene.vectors, door.hardware.dark = (STRANGER,), True
+    door.hardware.motion.set()
+    wait_until(lambda: door.alerts)
+    text, photo = door.alerts[0]
+    assert "Unknown person" in text and photo.is_file()
+    assert door.hardware.led_log == [True, False]
+
+
+def test_camera_fault_is_reported_once_and_repair_too(door):
+    door.camera.ok = False
+    wait_until(lambda: door.alerts)
+    door.hardware.motion.set()
+    time.sleep(0.3)
+    assert len(door.alerts) == 1 and "TECHNICAL" in door.alerts[0][0]
+    door.camera.ok = True
+    wait_until(lambda: len(door.alerts) == 2)
+
+
+def call(door, path, data=None):
+    address = f"http://127.0.0.1:{door.app._server.port}{path}"
+    body = json.dumps(data).encode() if data else None
+    with urllib.request.urlopen(urllib.request.Request(address, body), timeout=5) as answer:
+        return json.load(answer)
+
+
+def test_disarmed_alarm_ignores_motion_then_works_again(door):
+    for order in ("disarm", "arm"):
+        nonce = call(door, "/api/nonce")["nonce"]
+        call(door, "/api/order", {"order": order, "nonce": nonce, "signature": sign("secret", nonce, order)})
+        door.hardware.motion.set()
+        wait_until(lambda: not door.hardware.motion.is_set())
+        time.sleep(0.3)
+        decisions = [row[2] for row in door.journal.last()]
+        assert ("granted" in decisions) is (order == "arm")
