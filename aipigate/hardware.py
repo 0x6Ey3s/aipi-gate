@@ -45,7 +45,7 @@ class GpioHardware:
             if config.ldr_type == "capacitor":
                 # 0.05 s suits a 1 uF capacitor and ordinary indoor light.
                 self._ldr = self._keep(LightSensor(config.ldr_pin, charge_time_limit=0.05))
-            elif config.ldr_type == "module":
+            elif config.ldr_type in ("resistor", "module"):
                 self._ldr = self._keep(DigitalInputDevice(config.ldr_pin))
         except (GPIOZeroError, OSError, RuntimeError, ValueError) as error:
             self.close()
@@ -66,6 +66,8 @@ class GpioHardware:
         level = self.light_level()
         if level is None:
             return None
+        if self._config.ldr_type == "resistor":
+            return level == 0  # in the dark the LDR blocks the 3.3 V, and the pin falls to 0
         if self._config.ldr_type == "module":
             return int(level) == self._config.module_dark_level
         return level < self._config.dark_below

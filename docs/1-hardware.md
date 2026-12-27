@@ -10,8 +10,8 @@ Time needed: about 45 minutes. Everything comes from the project specification.
 | USB-C power supply, 5 V 3 A | A phone charger is often too weak |
 | D63 USB webcam | Photos of visitors |
 | PIR sensor | Detects motion |
-| LDR (light sensor) + 1 µF capacitor | Detects darkness |
-| LED + 330 Ω resistor | Lights the face at night |
+| LDR (light sensor) + 68 kΩ resistor | Detects darkness |
+| White LED + 100 Ω resistor (330 Ω for a red, yellow or green LED) | Lights the face at night |
 | Breadboard and wires | Connections |
 | Laptop | Screen for the visitor, remote control and attack tests |
 | Phone hotspot | Wi-Fi for the Pi and the laptop, Internet for Telegram |
@@ -27,11 +27,11 @@ Time needed: about 45 minutes. Everything comes from the project specification.
 | PIR | VCC | 2 | 5 V |
 | PIR | OUT | 11 | GPIO17 |
 | PIR | GND | 6 | GND |
-| LED | long leg (+), through the 330 Ω resistor | 13 | GPIO27 |
+| LED | long leg (+), through its 100 Ω or 330 Ω resistor | 13 | GPIO27 |
 | LED | short leg (−) | 14 | GND |
 | LDR | leg 1 | 1 | 3.3 V |
-| LDR | leg 2, joined with capacitor (+) | 7 | GPIO4 |
-| Capacitor | (−), the side with the stripe | 9 | GND |
+| LDR | leg 2, joined with one end of the 68 kΩ resistor | 7 | GPIO4 |
+| 68 kΩ resistor | the other end | 9 | GND |
 
 ### Rules that protect the Pi
 
@@ -41,12 +41,22 @@ Time needed: about 45 minutes. Everything comes from the project specification.
 - Never connect the LED without its resistor.
 - Ask a second person to check every wire before you plug the Pi in.
 
+### How the LDR and its resistor work
+
+In the light, the LDR lets the 3.3 V reach GPIO4: the pin reads 1. In the dark, the LDR blocks it and the resistor pulls
+the pin to GND: it reads 0. Any resistor from 10 to 100 kΩ works. A bigger one waits for a darker room.
+
+### With a 1 µF capacitor instead of the resistor
+
+Put the capacitor in the place of the 68 kΩ resistor, with its stripe (−) on GND, and write `ldr_type = "capacitor"` in
+`config.toml`.
+
 ### If the LDR is on a small module (VCC, GND, DO)
 
-Do not use the capacitor. Connect VCC to pin 1 (3.3 V), GND to pin 9 and DO to pin 7. Then write
+Do not add a resistor. Connect VCC to pin 1 (3.3 V), GND to pin 9 and DO to pin 7. Then write
 `ldr_type = "module"` in `config.toml`. If day and night are swapped, write `module_dark_level = 0`.
 
-### If the LDR or the capacitor is missing
+### If the LDR is missing
 
 Write `ldr_type = "none"`. AiPi Gate then judges the darkness from the webcam image.
 

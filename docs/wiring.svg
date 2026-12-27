@@ -17,7 +17,7 @@
 <rect x="390" y="405" width="480" height="105" rx="10" fill="#fff4ec" stroke="#c2570c"/></g>
 <g font-weight="700" font-size="17" fill="#1a1a1a"><text x="410" y="118">PIR motion sensor</text><text x="410" y="263">LDR light sensor (2 legs)</text><text x="410" y="433">LED</text></g>
 <g fill="#1a1a1a"><text x="410" y="146">Pin 2 (5 V)  to  VCC</text><text x="410" y="170">Pin 11 (GPIO17)  to  OUT</text><text x="410" y="194">Pin 6 (GND)  to  GND</text>
-<text x="410" y="291">Pin 1 (3.3 V)  to  LDR leg 1</text><text x="410" y="315">Pin 7 (GPIO4)  to  LDR leg 2  and  capacitor (+)</text><text x="410" y="339">Pin 9 (GND)  to  capacitor (&#8722;), the side with the stripe</text><text x="410" y="367" fill="#1a7a45">Never connect the LDR to 5 V.</text>
-<text x="410" y="461">Pin 13 (GPIO27)  to  330 &#937; resistor  to  long leg (+)</text><text x="410" y="487">Pin 14 (GND)  to  short leg (&#8722;)</text></g>
+<text x="410" y="291">Pin 1 (3.3 V)  to  LDR leg 1</text><text x="410" y="315">Pin 7 (GPIO4)  to  LDR leg 2  and  68 k&#937; resistor</text><text x="410" y="339">Pin 9 (GND)  to  the other end of the 68 k&#937; resistor</text><text x="410" y="367" fill="#1a7a45">Never connect the LDR to 5 V.</text>
+<text x="410" y="461">Pin 13 (GPIO27)  to  100 or 330 &#937; resistor  to  long leg (+)</text><text x="410" y="487">Pin 14 (GND)  to  short leg (&#8722;)</text></g>
 <text x="30" y="540" fill="#555">Webcam: any USB port of the Pi (blue ports are USB 3; both kinds work). Power supply: USB-C, 5 V 3 A.</text>
 </svg>

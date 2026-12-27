@@ -47,3 +47,12 @@ def test_pin_already_used_is_explained(pins):
     with pytest.raises(HardwareError, match="already running"):
         GpioHardware(GpioConfig(ldr_type="none"))
     first.close()
+
+
+def test_ldr_with_a_resistor(pins):
+    hardware = GpioHardware(GpioConfig())
+    pins.pin(4).drive_high()
+    assert hardware.is_dark() is False
+    pins.pin(4).drive_low()
+    assert hardware.is_dark() is True
+    hardware.close()

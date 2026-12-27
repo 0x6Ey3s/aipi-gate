@@ -73,7 +73,7 @@ class Door:
         return visit
 
     def _check(self) -> Visit:
-        self._display.show("look", "Please face the camera")
+        self._display.show("look", "Please face the camera", step=1)
         image, person_seen = self._wait_for_face()
         if image is None:
             if person_seen is None:
@@ -108,7 +108,7 @@ class Door:
             if self._vision.persons.person_nearby(image):
                 in_a_row += 1
                 person_seen = image
-                self._display.show("look", "Uncover your face and look at the camera")
+                self._display.show("look", "Uncover your face and look at the camera", step=1)
             else:
                 in_a_row = 0
         return None, person_seen if in_a_row >= self._STAYS else None
@@ -160,7 +160,7 @@ class Door:
                 visit.decision = Decision.GRANTED
                 return visit
             if attempt < self._config.liveness.attempts:
-                self._display.show("look", "Let's try again. Look straight at the camera")
+                self._display.show("look", "Let's try again. Look straight at the camera", step=2)
         return visit
 
     def _head_turn(self, name: str) -> tuple[bool, float | None, str, np.ndarray | None]:
@@ -207,9 +207,10 @@ class Door:
 
     def _show_instruction(self, test: HeadTurnTest) -> None:
         if test.coming_back:
-            self._display.show("look", "Good! Now look straight again")
+            self._display.show("look", "Good! Now look straight again", step=2)
         elif test.direction is None:
-            self._display.show("look", "Look straight at the camera")
+            self._display.show("look", "Look straight at the camera", step=2)
         else:
             side = test.direction.value
-            self._display.show(side, f"Turn your head clearly to your {side.upper()}")
+            limit = self._config.liveness.seconds_per_step
+            self._display.show(side, f"Turn your head clearly to your {side.upper()}", step=2, seconds=limit)

@@ -28,7 +28,7 @@ class GpioConfig:
     pir_pin: int = 17
     led_pin: int = 27
     ldr_pin: int = 4
-    ldr_type: str = "capacitor"
+    ldr_type: str = "resistor"
     dark_below: float = 0.20
     module_dark_level: int = 1
     pir_warmup_seconds: float = 60
@@ -60,6 +60,7 @@ class LivenessConfig:
 class DisplayConfig:
     host: str = "0.0.0.0"
     port: int = 8080
+    show_camera: bool = False
 
 
 @dataclass(frozen=True)
@@ -98,8 +99,8 @@ def _check(config: Config) -> None:
     """Refuse settings that would silently weaken or break the door."""
     rec, live, gpio = config.recognition, config.liveness, config.gpio
     problems = []
-    if gpio.ldr_type not in ("capacitor", "module", "none"):
-        problems.append('gpio.ldr_type must be "capacitor", "module" or "none"')
+    if gpio.ldr_type not in ("resistor", "capacitor", "module", "none"):
+        problems.append('gpio.ldr_type must be "resistor", "capacitor", "module" or "none"')
     if len({gpio.pir_pin, gpio.led_pin, gpio.ldr_pin}) != 3:
         problems.append("the PIR, LED and LDR must use three different GPIO pins")
     if not rec.photos // 2 < rec.min_votes <= rec.photos:

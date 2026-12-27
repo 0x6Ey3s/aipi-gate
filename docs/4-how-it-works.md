@@ -58,7 +58,8 @@ person appears. The two directions are random, so a prepared video has at best 1
 The laptop never sends the password. The Pi gives a random number used once, and the laptop answers with
 HMAC-SHA256(password, number + order). A recorded order is refused the second time.
 
-HTTP is not encrypted: a person on the same Wi-Fi can read the screen text, but cannot forge an order.
+HTTP is not encrypted: a person on the same Wi-Fi can read the two pages, but cannot forge an order. This is why the
+control page is read only and shows no name and no photo, and why the camera image is off by default (`show_camera`).
 
 ## The code
 

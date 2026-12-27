@@ -60,7 +60,12 @@ python -m aipigate enroll Ahmed     # register an employee, with consent
 python -m aipigate run              # start the door
 ```
 
-Open `http://ADDRESS_OF_THE_PI:8080` on the laptop: it is the visitor's screen.
+Open `http://ADDRESS_OF_THE_PI:8080` on the laptop: it is the visitor's screen, in French or English. The door on the screen
+opens when access is granted. The guard's page is at `/control`:
+
+![Control page](docs/images/control.png)
+
+*Example data*
 
 ## Guides
 
@@ -91,7 +96,7 @@ Measure your own results with [the test guide](docs/5-tests-and-demo.md) and use
 
 | Test | Result |
 | --- | --- |
-| Automated tests | 133 of 133 passed |
+| Automated tests | 140 of 140 passed |
 | Recognition at threshold 0.50, 40 people, 400 images | 0 false matches, 0 employees missed |
 | Strangers at the door, full visits | 20 of 20 refused |
 | Still, tilted and curved photos of employees, head turn only | 69 of 70 refused; one strongly curved photo passed |

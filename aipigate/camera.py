@@ -56,6 +56,13 @@ class Camera:
         with self._condition:
             return self._frame is not None and time.monotonic() - self._time < self._stale_after
 
+    def latest(self) -> np.ndarray | None:
+        """The newest image, without waiting. None if there is none or it is too old."""
+        if not self.healthy():
+            return None
+        with self._condition:
+            return self._frame.copy()
+
     def next_frame(self, timeout: float = 5.0) -> np.ndarray:
         """Wait for an image taken after this call."""
         deadline = time.monotonic() + timeout

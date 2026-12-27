@@ -10,7 +10,7 @@ fps = 30
 pir_pin = 17
 led_pin = 27
 ldr_pin = 4
-ldr_type = "capacitor"  # "capacitor" (2-leg LDR), "module" (DO pin) or "none" (use the camera image)
+ldr_type = "resistor"   # LDR with a "resistor", a "capacitor", a "module" (DO pin), or "none" (camera image)
 dark_below = 0.20       # capacitor mode: 0 = dark, 1 = bright. Tune with: python -m aipigate light
 module_dark_level = 1   # module mode: value read on DO when it is dark
 pir_warmup_seconds = 60
@@ -36,6 +36,7 @@ mirrored = false        # set true only if left and right are swapped
 [display]
 host = "0.0.0.0"
 port = 8080
+show_camera = false     # true: the visitor sees their face during the check. The image is not encrypted on the Wi-Fi
 
 [storage]
 data_dir = "data"

@@ -62,7 +62,7 @@ python -m aipigate doctor
 The LED must blink 3 times. Every line must say `OK`, except `Employees`, which comes next.
 
 Tune the light sensor with `python -m aipigate light`: cover the LDR with a finger. It must say `DARK` when covered
-and `BRIGHT` in the lit room. If not, change `dark_below` in `config.toml`.
+and `BRIGHT` in the lit room. If not, see [Problems](#problems).
 
 ## Step 6: register the employees
 
@@ -90,6 +90,7 @@ python -m aipigate run
 ```
 
 On the laptop, open `http://192.168.43.20:8080` in full screen (F11). This is the screen of the visitor.
+The page of the guard is `http://192.168.43.20:8080/control`.
 Stop AiPi Gate with Ctrl+C.
 
 To start it automatically when the Pi is switched on: `bash scripts/install_service.sh`.
@@ -105,7 +106,7 @@ To start it automatically when the Pi is switched on: `bash scripts/install_serv
 | `GPIO not available` | Another AiPi Gate is running: `sudo systemctl stop aipigate`, or close the other terminal |
 | `Power: too weak` | Use a 5 V 3 A supply and a short cable |
 | Left and right are swapped | Set `mirrored = true` in `config.toml`. Check with `python -m aipigate live-check` |
-| Always `DARK` or always `BRIGHT` | Run `python -m aipigate light` and change `dark_below` |
+| Always `DARK` or always `BRIGHT` | Check the wires of the LDR and its resistor. With a capacitor, change `dark_below` |
 | The PIR broke before the presentation | `python -m aipigate run --keyboard`: Enter replaces motion |
 | The screen page does not open | The laptop must be on the same hotspot as the Pi |
 

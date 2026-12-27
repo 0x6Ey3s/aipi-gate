@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiPi Gate</title>
+<style>
+  :root { --steel: #d9dcd8; --steel-low: #bfc4c1; --hole: #8d9592; --ink: #1f2a30; --blue: #0b5394;
+          --green: #08733b; --red: #b01e28; --amber: #f3b61f; --tone: var(--blue); }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+         background: var(--steel); color: var(--ink);
+         font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", sans-serif; }
+  body[data-kind=granted] { --tone: var(--green); }
+  body[data-kind=refused], body[data-kind=offline] { --tone: var(--red); }
+
+  header { display: flex; align-items: center; gap: 28px; padding: 14px 28px; font-size: 18px; }
+  header strong { font-size: 24px; margin-right: auto; }
+  header a { color: inherit; text-underline-offset: 4px; }
+  header button { font: inherit; color: inherit; background: none; border: 2px solid var(--ink);
+                  border-radius: 4px; padding: 4px 12px; cursor: pointer; }
+  :focus-visible { outline: 4px solid var(--amber); outline-offset: 3px; }
+  #clock { font-variant-numeric: tabular-nums; }
+
+  /* The door: two perforated steel panels in front of a lit aisle */
+  main { position: relative; overflow: hidden; border-block: 10px solid var(--ink); background: #e9f4f8; }
+  .aisle { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .panel { position: absolute; inset-block: 0; width: 50%; background-color: var(--steel-low);
+           background-image: radial-gradient(circle, var(--hole) 0 3.4px, transparent 4px),
+                             radial-gradient(circle, var(--hole) 0 3.4px, transparent 4px);
+           background-size: 18px 30px; background-position: 0 0, 9px 15px;
+           transition: transform 1.5s cubic-bezier(.6, 0, .2, 1); }
+  .panel.one { left: 0; border-right: 3px solid var(--ink); }
+  .panel.two { right: 0; border-left: 3px solid var(--ink); }
+  .panel::after { content: ""; position: absolute; top: 38%; width: 14px; height: 24%; border-radius: 7px;
+                  background: var(--ink); }
+  .panel.one::after { right: 34px; }
+  .panel.two::after { left: 34px; }
+  [data-kind=granted] .panel.one { transform: translateX(-84%); }
+  [data-kind=granted] .panel.two { transform: translateX(84%); }
+
+  /* The sign: blue circle = do this, red ring = forbidden, green = go */
+  .sign { position: absolute; left: 50%; top: 42%; width: min(50vh, 60vw); aspect-ratio: 1;
+          transform: translate(-50%, -50%); transition: transform .9s, top .9s; }
+  .disc { position: absolute; inset: 5.5%; border-radius: 50%; background: var(--tone); overflow: hidden;
+          box-shadow: 0 0 0 1.1vh #fff; }
+  [data-kind=refused] .disc, [data-kind=offline] .disc { background: #fff; box-shadow: 0 0 0 1.1vh #fff, inset 0 0 0 4vh var(--red); }
+  [data-kind=granted] .sign { top: 28%; transform: translate(-50%, -50%) scale(.5); }
+  [data-kind=granted] .disc { border-radius: 12%; }
+  .disc svg, .disc img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .disc img { object-fit: cover; transform: scaleX(-1); display: none; }
+  .live .disc img { display: block; }
+  .live .head { display: none; }
+  .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke: var(--amber); stroke-width: 5; stroke-dasharray: 100; opacity: 0; }
+  .ring.run circle { opacity: 1; animation: run var(--seconds) linear forwards; }
+  @keyframes run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+
+  .head { stroke-linecap: round; stroke-linejoin: round; }
+  .skin { fill: #fff; }
+  .mark { fill: none; stroke: var(--tone); stroke-width: 3.4; }
+  [data-kind=refused] .skin, [data-kind=offline] .skin { fill: var(--ink); }
+  [data-kind=refused] .mark, [data-kind=offline] .mark { stroke: #fff; }
+  .features { transition: transform .4s; }
+  [data-kind=left] .features { animation: turn-left 1.8s ease-in-out infinite; }
+  [data-kind=right] .features { animation: turn-right 1.8s ease-in-out infinite; }
+  @keyframes turn-left { 0%, 15% { transform: none; } 55%, 100% { transform: translateX(-11px); } }
+  @keyframes turn-right { 0%, 15% { transform: none; } 55%, 100% { transform: translateX(11px); } }
+  .tick, .bar { display: none; fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+  [data-kind=granted] .tick { display: block; stroke: #fff; }
+  [data-kind=refused] .bar, [data-kind=offline] .bar { display: block; stroke: var(--red); stroke-linecap: butt; }
+  [data-kind=granted] .head, [data-kind=granted] .disc img { display: none; }
+
+  .arrow { position: absolute; top: 42%; width: min(17vh, 15vw); transform: translateY(-50%); display: none; }
+  .arrow path { fill: var(--blue); stroke: #fff; stroke-width: 5; stroke-linejoin: round; }
+  .arrow.to-left { right: calc(50% + min(28vh, 33vw)); }
+  .arrow.to-right { left: calc(50% + min(28vh, 33vw)); }
+  [data-kind=left] .to-left, [data-kind=right] .to-right { display: block; }
+
+  .plate { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); width: max-content;
+           max-width: 92%; margin: 0; padding: .34em .8em .4em; background: var(--tone); color: #fff;
+           border-radius: 6px; font-size: clamp(22px, min(6.4vh, 5.6vw), 64px); line-height: 1.1; text-align: center; text-wrap: balance; }
+
+  ol { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0; list-style: none; }
+  li { padding: 14px 28px 16px; font-size: clamp(17px, 2.7vh, 24px); border-top: 8px solid transparent; color: #48555c; }
+  li + li { border-left: 2px solid var(--steel-low); }
+  li.now { border-top-color: var(--tone); color: var(--ink); font-weight: 700; }
+  li.done { border-top-color: var(--green); color: var(--ink); }
+
+  @media (max-width: 640px) { header { gap: 14px; padding: 10px 14px; font-size: 16px; } #alarm { display: none; }
+    li { padding: 10px 12px; font-size: 15px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .panel, .sign, .features { transition: none; }
+    [data-kind=left] .features { animation: none; transform: translateX(-11px); }
+    [data-kind=right] .features { animation: none; transform: translateX(11px); } }
+</style>
+</head>
+<body data-kind="wait">
+<header>
+  <strong>AiPi Gate</strong>
+  <span id="alarm"></span>
+  <time id="clock"></time>
+  <a href="/control" data-t="Control page"></a>
+  <button id="language" type="button"></button>
+</header>
+
+<main>
+  <svg class="aisle" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path fill="#f7fcfe" d="M0 0H1200L720 210H480Z"/><path fill="#c9d6db" d="M0 600H1200L720 390H480Z"/>
+    <path fill="#fff" d="M480 210H720V390H480Z"/>
+    <g fill="#26343b"><path d="M0 0L480 210V390L0 600Z"/><path d="M1200 0L720 210V390L1200 600Z"/></g>
+    <g stroke="#4f626b" stroke-width="3" fill="none">
+      <path d="M160 70V530M290 127V473M390 171V429M1040 70V530M910 127V473M810 171V429"/>
+      <path d="M0 150L480 255M0 300H480M0 450L480 345M1200 150L720 255M1200 300H720M1200 450L720 345"/></g>
+    <g stroke="#a9b8be" stroke-width="2"><path d="M600 390V600M540 390L300 600M660 390L900 600M440 408H760M330 456H870M170 526H1030"/></g>
+    <g fill="#5fd38d"><circle cx="80" cy="122" r="6"/><circle cx="110" cy="129" r="6"/><circle cx="220" cy="230" r="5"/><circle cx="240" cy="233" r="5"/><circle cx="80" cy="370" r="6"/><circle cx="340" cy="262" r="4"/><circle cx="430" cy="330" r="3"/><circle cx="1120" cy="122" r="6"/><circle cx="1090" cy="129" r="6"/><circle cx="980" cy="360" r="5"/><circle cx="860" cy="262" r="4"/><circle cx="770" cy="330" r="3"/><circle cx="1120" cy="420" r="6"/></g>
+  </svg>
+  <div class="panel one"></div>
+  <div class="panel two"></div>
+  <svg class="arrow to-left" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 50L52 10V32H92V68H52V90Z"/></svg>
+  <svg class="arrow to-right" viewBox="0 0 100 100" aria-hidden="true"><path d="M92 50L48 10V32H8V68H48V90Z"/></svg>
+  <div class="sign" id="sign">
+    <div class="disc">
+      <img id="camera" alt="">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <g class="head">
+          <path class="skin" d="M18 100C20 82 34 76 42 74V68H58V74C66 76 80 82 82 100Z"/>
+          <ellipse class="skin" cx="50" cy="45" rx="23" ry="29"/>
+          <g class="features"><path class="mark" d="M41 40V42M59 40V42M50 42L47.5 52H51.5M43 60Q50 65 57 60"/></g>
+        </g>
+        <path class="tick" d="M28 52L44 68L74 34"/>
+        <path class="bar" d="M17 17L83 83"/>
+      </svg>
+    </div>
+    <svg class="ring" id="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="100"/></svg>
+  </div>
+  <p class="plate" id="text" role="status"></p>
+</main>
+
+<ol id="steps"><li data-t="1. Your face"></li><li data-t="2. Live person"></li><li data-t="3. Decision"></li></ol>
+
+<script>
+  // The screen faces the visitor: "left" on the screen is also the visitor's left.
+  const french = {
+    "Control page": "Page de contrôle", "1. Your face": "1. Votre visage", "2. Live person": "2. Personne réelle",
+    "3. Decision": "3. Décision", "Alarm on": "Alarme activée", "Alarm off": "Alarme désactivée",
+    "Welcome": "Bienvenue", "Starting, please wait": "Démarrage, veuillez patienter",
+    "Please face the camera": "Regardez la caméra", "Look straight at the camera": "Regardez droit vers la caméra",
+    "Uncover your face and look at the camera": "Découvrez votre visage et regardez la caméra",
+    "Turn your head clearly to your LEFT": "Tournez bien la tête à GAUCHE",
+    "Turn your head clearly to your RIGHT": "Tournez bien la tête à DROITE",
+    "Good! Now look straight again": "Très bien ! Regardez à nouveau tout droit",
+    "Let's try again. Look straight at the camera": "On recommence. Regardez droit vers la caméra",
+    "ACCESS GRANTED": "ACCÈS AUTORISÉ", "ACCESS REFUSED": "ACCÈS REFUSÉ",
+    "ACCESS REFUSED: show your face": "ACCÈS REFUSÉ : montrez votre visage",
+    "One person at a time, please": "Une seule personne à la fois, svp",
+    "Out of order: call the guard": "Hors service : appelez le gardien",
+    "No connection with the Raspberry Pi": "Pas de connexion avec le Raspberry Pi",
+  };
+  const $ = (id) => document.getElementById(id);
+  let language = navigator.language.startsWith("fr") ? "fr" : "en";
+  try { language = localStorage.getItem("language") || language; } catch {}
+  let state = { kind: "wait", text: "Starting, please wait", step: 0, seconds: 0, number: -1 }, shown = null;
+
+  function translate(text) {
+    if (language !== "fr") return text;
+    if (text.startsWith("ACCESS GRANTED: ")) return `ACCÈS AUTORISÉ : ${text.slice(16)}`;
+    return french[text] ?? text;
+  }
+  function draw() {
+    const key = `${state.number}${state.kind}${language}`;
+    if (key === shown) return;
+    shown = key;
+    document.documentElement.lang = language;
+    document.body.dataset.kind = state.kind;
+    $("text").textContent = translate(state.text);
+    $("alarm").textContent = translate(state.text === "Alarm off" ? "Alarm off" : "Alarm on");
+    $("language").textContent = language === "fr" ? "English" : "Français";
+    document.querySelectorAll("[data-t]").forEach((part) => { part.textContent = translate(part.dataset.t); });
+    [...$("steps").children].forEach((item, index) => {
+      item.className = index + 1 === state.step ? "now" : index + 1 < state.step && state.kind !== "refused" ? "done" : "";
+    });
+    $("ring").classList.remove("run");
+    if (state.seconds) {
+      $("ring").style.setProperty("--seconds", `${state.seconds}s`);
+      void $("ring").getBoundingClientRect();  // restart the countdown
+      $("ring").classList.add("run");
+    }
+  }
+  async function refresh() {
+    try {
+      const answer = await fetch("/api/state", { cache: "no-store", signal: AbortSignal.timeout(3000) });
+      state = await answer.json();
+    } catch {
+      state = { kind: "offline", text: "No connection with the Raspberry Pi", step: 0, seconds: 0, number: -2 };
+    }
+    draw();
+    setTimeout(refresh, 200);
+  }
+  // Camera image, only if show_camera is on and only during a check.
+  function preview() {
+    if (!["look", "left", "right"].includes(state.kind)) {
+      $("sign").classList.remove("live");
+      return setTimeout(preview, 200);
+    }
+    const image = new Image();
+    image.onload = () => { $("camera").src = image.src; $("sign").classList.add("live"); setTimeout(preview, 120); };
+    image.onerror = () => { $("sign").classList.remove("live"); setTimeout(preview, 1500); };
+    image.src = `/api/camera.jpg?${Date.now()}`;
+  }
+  $("language").onclick = () => {
+    language = language === "fr" ? "en" : "fr";
+    try { localStorage.setItem("language", language); } catch {}
+    draw();
+  };
+  function tick() {
+    $("clock").textContent = new Date().toLocaleTimeString(language === "fr" ? "fr-FR" : "en-GB");
+    setTimeout(tick, 1000);
+  }
+  draw(); tick(); refresh(); preview();
+</script>
+</body>
+</html>

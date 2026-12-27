@@ -1,4 +1,4 @@
-"""Screen at the door: a small web page, opened on the laptop."""
+"""Two web pages: the visitor's screen and the guard's control page."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .config import ROOT, DisplayConfig
 from .remote import RemoteControl
 
 log = logging.getLogger(__name__)
-PAGE = ROOT / "aipigate" / "page.html"
+WEB = ROOT / "aipigate" / "web"
 
 
 class Display:
@@ -20,13 +20,15 @@ class Display:
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._state = {"kind": "idle", "text": "Welcome", "number": 0}
+        self._state = {"kind": "idle", "text": "Welcome", "step": 0, "seconds": 0, "number": 0}
 
-    def show(self, kind: str, text: str) -> None:
+    def show(self, kind: str, text: str, step: int = 0, seconds: float = 0) -> None:
+        """`step` is 1 = face, 2 = live person, 3 = decision. `seconds` starts a countdown."""
         with self._lock:
             if (kind, text) == (self._state["kind"], self._state["text"]):
                 return
-            self._state = {"kind": kind, "text": text, "number": self._state["number"] + 1}
+            number = self._state["number"] + 1
+            self._state = {"kind": kind, "text": text, "step": step, "seconds": seconds, "number": number}
         log.info("SCREEN: %s", text)
 
     def state(self) -> dict:
@@ -35,7 +37,7 @@ class Display:
 
 
 class DisplayServer:
-    """Serves the page and receives signed remote orders."""
+    """Serves the pages (read only) and receives signed remote orders."""
 
     def __init__(
         self,
@@ -44,8 +46,10 @@ class DisplayServer:
         remote: RemoteControl,
         on_order: Callable[[str], str],
         on_refused: Callable[[str, str], None],
+        status: Callable[[], dict] = dict,
+        preview: Callable[[], bytes | None] = lambda: None,
     ):
-        page = PAGE.read_bytes()
+        pages = {"/": (WEB / "visitor.html").read_bytes(), "/control": (WEB / "control.html").read_bytes()}
 
         class Handler(BaseHTTPRequestHandler):
             timeout = 10
@@ -53,10 +57,18 @@ class DisplayServer:
             sys_version = ""
 
             def do_GET(self) -> None:
-                if self.path == "/":
-                    self._answer(200, page, "text/html; charset=utf-8")
+                if self.path in pages:
+                    self._answer(200, pages[self.path], "text/html; charset=utf-8")
                 elif self.path == "/api/state":
                     self._json(200, display.state())
+                elif self.path == "/api/status":
+                    self._json(200, status())
+                elif self.path.partition("?")[0] == "/api/camera.jpg":
+                    image = preview()
+                    if image is None:
+                        self._json(404, {"error": "no image now"})
+                    else:
+                        self._answer(200, image, "image/jpeg")
                 elif self.path == "/api/nonce":
                     self._json(200, {"nonce": remote.new_nonce()})
                 else:

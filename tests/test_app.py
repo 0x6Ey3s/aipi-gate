@@ -75,7 +75,9 @@ def door(tmp_path, monkeypatch):
     app._door._clock = scene.clock
     app._door._vision = SimpleNamespace(faces=scene, masks=scene, persons=scene, photos=scene)
     alerts = []
-    app._alerts = SimpleNamespace(send=lambda text, photo=None: alerts.append((text, photo)), close=lambda: None)
+    app._alerts = SimpleNamespace(
+        send=lambda text, photo=None: alerts.append((text, photo)), close=lambda: None, waiting=0
+    )
     thread = threading.Thread(target=app.run)
     thread.start()
     parts = SimpleNamespace(
@@ -138,3 +140,32 @@ def test_disarmed_alarm_ignores_motion_then_works_again(door):
         time.sleep(0.3)
         decisions = [row[2] for row in door.journal.last()]
         assert ("granted" in decisions) is (order == "arm")
+
+
+def test_control_page_shows_the_visits_but_no_name(door):
+    door.hardware.motion.set()
+    wait_until(lambda: door.journal.last())
+    status = call(door, "/api/status")
+    assert status["armed"] and status["camera"] and status["employees"] == 1
+    assert status["visits"][0]["decision"] == "granted"
+    assert "Ali" not in json.dumps(status)
+
+
+@pytest.mark.parametrize("path", ["/", "/control"])
+def test_pages_work_without_internet(door, path):
+    with urllib.request.urlopen(f"http://127.0.0.1:{door.app._server.port}{path}", timeout=5) as answer:
+        page = answer.read().decode()
+    assert "AiPi Gate" in page and "https://" not in page
+
+
+@pytest.mark.parametrize(
+    ("allowed", "kind", "expected"), [(False, "look", False), (True, "look", True), (True, "idle", False)]
+)
+def test_camera_image_only_during_a_check_and_if_allowed(door, allowed, kind, expected):
+    app = door.app
+    app._config = replace(app._config, display=replace(app._config.display, show_camera=allowed))
+    app._display = SimpleNamespace(state=lambda: {"kind": kind}, show=lambda *_, **__: None)
+    door.camera.latest = lambda: np.zeros((720, 1280, 3), np.uint8)
+    image = app._preview()
+    assert (image is not None) is expected
+    assert image is None or image.startswith(b"\xff\xd8")

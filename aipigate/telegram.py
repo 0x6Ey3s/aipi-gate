@@ -85,6 +85,11 @@ class AlertSender:
         if client:
             self._thread.start()
 
+    @property
+    def waiting(self) -> int:
+        """Alerts not sent yet, for example when the Internet is down."""
+        return self._queue.unfinished_tasks
+
     def send(self, text: str, photo: Path | None = None) -> None:
         if not self._client:
             log.warning("Telegram is not configured. Alert not sent: %s", text.splitlines()[0])

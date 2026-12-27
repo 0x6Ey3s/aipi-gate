@@ -6,6 +6,9 @@ import logging
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
+
+import cv2
 
 from .camera import Camera, CameraError
 from .config import Config, Secrets
@@ -52,8 +55,15 @@ class App:
         client = TelegramClient(secrets.telegram_token, secrets.telegram_chat_id) if secrets.telegram_ready else None
         self._alerts = AlertSender(client)
         self._server = DisplayServer(
-            config.display, self._display, RemoteControl(secrets.remote_password), self._on_order, self._on_refused
+            config.display,
+            self._display,
+            RemoteControl(secrets.remote_password),
+            self._on_order,
+            self._on_refused,
+            self._status,
+            self._preview,
         )
+        self._telegram_ready = secrets.telegram_ready
 
     def stop(self) -> None:
         self._stop.set()
@@ -134,7 +144,7 @@ class App:
         decision = visit.decision
         if decision in _SCREEN:
             kind, text = _SCREEN[decision]
-            self._display.show(kind, f"{text}: {visit.name}" if decision is Decision.GRANTED else text)
+            self._display.show(kind, f"{text}: {visit.name}" if decision is Decision.GRANTED else text, step=3)
         log.info("DECISION: %s %s (%.1f s) %s", decision.value, visit.name or "", visit.seconds, visit.detail)
         photo = None
         if decision.is_alert and visit.image is not None:
@@ -160,6 +170,37 @@ class App:
         if visit.decision is Decision.PHOTO and visit.name:
             lines.append(f"Face shown: {visit.name}")
         return "\n".join(lines)
+
+    def _status(self) -> dict:
+        """Information for the control page. No name and no photo: the page has no password."""
+        try:
+            temperature = int(Path("/sys/class/thermal/thermal_zone0/temp").read_text()) / 1000
+        except (OSError, ValueError):
+            temperature = None
+        return {
+            "now": datetime.now().isoformat(timespec="seconds"),
+            "armed": self._armed.is_set(),
+            "camera": self._camera_ok,
+            "telegram": self._telegram_ready,
+            "waiting": self._alerts.waiting,
+            "employees": len(self._people.names),
+            "temperature": temperature,
+            "visits": self._journal.today(),
+        }
+
+    def _preview(self) -> bytes | None:
+        """A small image for the visitor's screen, only during a check and if allowed."""
+        if not self._config.display.show_camera or self._display.state()["kind"] not in ("look", "left", "right"):
+            return None
+        image = self._camera.latest()
+        if image is None:
+            return None
+        height, width = image.shape[:2]
+        side = min(height, width)
+        top_edge, left = (height - side) // 2, (width - side) // 2
+        square = cv2.resize(image[top_edge : top_edge + side, left : left + side], (400, 400))
+        ok, jpeg = cv2.imencode(".jpg", square, [cv2.IMWRITE_JPEG_QUALITY, 60])
+        return jpeg.tobytes() if ok else None
 
     def _on_order(self, order: str) -> str:
         if order == "arm":

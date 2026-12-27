@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiPi Gate, control page</title>
+<style>
+  :root { --paper: #f2f4f2; --steel: #d9dcd8; --line: #bfc4c1; --ink: #1f2a30; --soft: #48555c;
+          --blue: #0b5394; --green: #08733b; --red: #b01e28; --amber: #a86400; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-size: 18px; line-height: 1.4;
+         font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 14px 28px; background: var(--steel);
+           border-bottom: 10px solid var(--ink); }
+  header strong { font-size: 24px; margin-right: auto; }
+  header a { color: inherit; text-underline-offset: 4px; }
+  header button { font: inherit; color: inherit; background: none; border: 2px solid var(--ink); border-radius: 4px;
+                  padding: 4px 12px; cursor: pointer; }
+  :focus-visible { outline: 4px solid #f3b61f; outline-offset: 3px; }
+  main { display: grid; grid-template-columns: minmax(250px, 320px) 1fr; max-width: 1240px; margin: 0 auto; padding: 32px 28px; gap: 48px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 20px; text-wrap: balance; }
+  h2 { font-size: 22px; margin: 0 0 10px; }
+  dl { margin: 0; border-top: 2px solid var(--ink); }
+  dl div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--soft); }
+  dd { margin: 0; font-weight: 700; text-align: right; }
+  .good { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--amber); }
+  .counts { display: flex; flex-wrap: wrap; gap: 6px 40px; margin: 0 0 28px; padding: 0; list-style: none; }
+  .counts b { font-size: 44px; line-height: 1.1; display: block; font-variant-numeric: tabular-nums; }
+  svg { display: block; width: 100%; height: auto; margin-bottom: 32px; overflow: visible; }
+  svg text { font: 13px Bahnschrift, "Segoe UI", sans-serif; fill: var(--soft); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 400; color: var(--soft); border-bottom: 2px solid var(--ink); padding: 6px 12px 6px 0; }
+  td { border-bottom: 1px solid var(--line); padding: 9px 12px 9px 0; }
+  td:first-child, td:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:last-child, td:last-child { text-align: right; padding-right: 0; }
+  td span { display: inline-block; width: 12px; height: 12px; margin-right: 10px; }
+  .empty { color: var(--soft); }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; gap: 32px; padding: 24px 18px; } }
+</style>
+</head>
+<body>
+<header>
+  <strong>AiPi Gate</strong>
+  <time id="clock"></time>
+  <a href="/" data-t="Visitor's screen"></a>
+  <button id="language" type="button"></button>
+</header>
+<main>
+  <section>
+    <h1 id="summary"></h1>
+    <dl id="facts"></dl>
+  </section>
+  <section>
+    <h2 data-t="Today"></h2>
+    <ul class="counts" id="counts"></ul>
+    <svg id="day" viewBox="0 0 800 76" role="img"></svg>
+    <h2 data-t="Latest events"></h2>
+    <div class="scroll"><table><thead><tr><th data-t="Time"></th><th data-t="Event"></th><th data-t="Duration"></th></tr></thead><tbody id="events"></tbody></table></div>
+    <p class="empty" id="empty" data-t="Nothing yet today. Events appear here as soon as someone comes to the door."></p>
+  </section>
+</main>
+<script>
+  const french = {
+    "Visitor's screen": "Écran du visiteur", "Today": "Aujourd'hui", "Latest events": "Derniers événements", "Time": "Heure",
+    "Event": "Événement", "Duration": "Durée", "The door is protected": "La porte est protégée",
+    "The alarm is off": "L'alarme est désactivée", "The camera does not respond": "La caméra ne répond pas",
+    "No connection with the Raspberry Pi": "Pas de connexion avec le Raspberry Pi", "Alarm": "Alarme", "On": "Activée", "Off": "Désactivée",
+    "Camera": "Caméra", "Works": "Fonctionne", "No image": "Pas d'image", "Telegram": "Telegram", "Ready": "Prêt",
+    "Not configured": "Non configuré", "alerts waiting": "alertes en attente", "Employees": "Employés",
+    "Processor": "Processeur", "admitted": "autorisés", "refused": "refusés", "security events": "événements de sécurité",
+    "Access granted": "Accès autorisé", "Unknown person": "Personne inconnue", "Hidden face": "Visage caché",
+    "Possible photo": "Photo possible", "Several employees": "Plusieurs employés", "Nobody": "Personne devant la porte", "Camera fault": "Panne de caméra",
+    "Remote order refused": "Ordre à distance refusé", "Alarm turned on": "Alarme activée à distance", "Alarm turned off": "Alarme désactivée à distance",
+    "Visits of today by hour": "Visites du jour par heure",
+    "Nothing yet today. Events appear here as soon as someone comes to the door.":
+      "Rien aujourd'hui pour l'instant. Les événements apparaissent ici dès que quelqu'un se présente.",
+  };
+  // name, colour, group
+  const kinds = {
+    granted: ["Access granted", "--green", "admitted"], unknown: ["Unknown person", "--red", "refused"],
+    hidden: ["Hidden face", "--red", "refused"], photo: ["Possible photo", "--red", "refused"],
+    several: ["Several employees", "--red", "refused"], nobody: ["Nobody", "--line", ""],
+    camera_fault: ["Camera fault", "--amber", "security events"], remote_refused: ["Remote order refused", "--amber", "security events"],
+    remote_arm: ["Alarm turned on", "--blue", ""], remote_disarm: ["Alarm turned off", "--blue", ""],
+  };
+  const $ = (id) => document.getElementById(id);
+  let language = navigator.language.startsWith("fr") ? "fr" : "en", data = null;
+  try { language = localStorage.getItem("language") || language; } catch {}
+  const t = (text) => language === "fr" ? french[text] ?? text : text;
+  const make = (tag, text = "", kind = "") => Object.assign(document.createElement(tag), { textContent: text, className: kind });
+  const colour = (name) => `var(${name})`;
+
+  function facts() {
+    const heat = data.temperature;
+    const rows = [
+      ["Alarm", t(data.armed ? "On" : "Off"), data.armed ? "good" : "warn"],
+      ["Camera", t(data.camera ? "Works" : "No image"), data.camera ? "good" : "bad"],
+      ["Telegram", !data.telegram ? t("Not configured") : data.waiting ? `${data.waiting} ${t("alerts waiting")}` : t("Ready"),
+        data.telegram && !data.waiting ? "good" : "warn"],
+      ["Employees", String(data.employees), data.employees ? "" : "warn"],
+    ];
+    if (heat !== null) rows.push(["Processor", `${heat.toFixed(0)} °C`, heat >= 80 ? "bad" : heat >= 70 ? "warn" : ""]);
+    $("facts").replaceChildren(...rows.map(([name, value, kind]) => {
+      const row = make("div"); row.append(make("dt", t(name)), make("dd", value, kind)); return row;
+    }));
+  }
+  function day() {
+    const picture = $("day"), space = "http://www.w3.org/2000/svg";
+    const add = (tag, attributes, text = "") => {
+      const part = document.createElementNS(space, tag);
+      for (const [key, value] of Object.entries(attributes)) part.setAttribute(key, value);
+      part.textContent = text; picture.append(part); return part;
+    };
+    picture.replaceChildren();
+    picture.setAttribute("aria-label", t("Visits of today by hour"));
+    add("rect", { x: 0, y: 0, width: 800, height: 48, fill: colour("--steel") });
+    for (let hour = 0; hour <= 24; hour += 4) {
+      const x = hour / 24 * 800;
+      add("line", { x1: x, x2: x, y1: 0, y2: 54, stroke: colour("--line") });
+      add("text", { x, y: 72, "text-anchor": hour === 0 ? "start" : hour === 24 ? "end" : "middle" }, `${hour} h`);
+    }
+    for (const visit of data.visits) {
+      const [hours, minutes, seconds] = visit.time.slice(11).split(":").map(Number);
+      if (!(visit.decision in kinds)) continue;
+      add("rect", { x: (hours + minutes / 60 + seconds / 3600) / 24 * 800 - 1.5, y: 6, width: 3, height: 36,
+        fill: colour(kinds[visit.decision][1]) });
+    }
+  }
+  function draw() {
+    document.documentElement.lang = language;
+    $("language").textContent = language === "fr" ? "English" : "Français";
+    document.querySelectorAll("[data-t]").forEach((part) => { part.textContent = t(part.dataset.t); });
+    if (!data) { $("summary").textContent = t("No connection with the Raspberry Pi"); $("summary").className = "bad"; return; }
+    const [summary, kind] = !data.camera ? ["The camera does not respond", "bad"] : data.armed
+      ? ["The door is protected", "good"] : ["The alarm is off", "warn"];
+    $("summary").textContent = t(summary); $("summary").className = kind;
+    facts(); day();
+    $("counts").replaceChildren(...["admitted", "refused", "security events"].map((group) => {
+      const item = make("li"), count = data.visits.filter((visit) => kinds[visit.decision]?.[2] === group).length;
+      item.append(make("b", String(count)), t(group)); return item;
+    }));
+    $("empty").hidden = data.visits.length > 0;
+    $("events").replaceChildren(...data.visits.slice(0, 12).map((visit) => {
+      const [name, tone] = kinds[visit.decision] ?? [visit.decision, "--line"];
+      const row = make("tr"), event = make("td"), dot = make("span");
+      dot.style.background = colour(tone); event.append(dot, t(name));
+      const seconds = visit.seconds ? `${visit.seconds.toFixed(1).replace(".", language === "fr" ? "," : ".")} s` : "";
+      row.append(make("td", visit.time.slice(11)), event, make("td", seconds)); return row;
+    }));
+  }
+  async function refresh() {
+    try {
+      const answer = await fetch("/api/status", { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      data = await answer.json();
+    } catch { data = null; }
+    draw(); setTimeout(refresh, 1500);
+  }
+  $("language").onclick = () => {
+    language = language === "fr" ? "en" : "fr";
+    try { localStorage.setItem("language", language); } catch {}
+    draw();
+  };
+  function tick() {
+    $("clock").textContent = new Date().toLocaleTimeString(language === "fr" ? "fr-FR" : "en-GB");
+    setTimeout(tick, 1000);
+  }
+  tick(); draw(); refresh();
+</script>
+</body>
+</html>
