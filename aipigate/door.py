@@ -149,10 +149,10 @@ class Door:
             visit.live_score, visit.detail = live_score, detail
             visit.image = image if image is not None else visit.image
             log.info(
-                "Live test %d: %s (live score %.2f) %s",
+                "Live test %d: %s (live score %s) %s",
                 attempt,
                 "passed" if passed else "failed",
-                live_score or 0,
+                "not measured" if live_score is None else f"{live_score:.2f}",
                 detail,
             )
             if passed:

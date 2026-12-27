@@ -30,7 +30,7 @@ turn = 0.20             # how far the nose must move between the eyes
 min_depth = 0.20        # how far the nose must stand out: about 0 on a flat photo, 0.4 on a head
 attempts = 2
 photo_check = true      # second layer: neural network that recognises photos and screens
-min_live_score = 0.40   # check your own score with: python -m aipigate live-check
+min_live_score = 0.70   # check your own score with: python -m aipigate live-check
 mirrored = false        # set true only if left and right are swapped
 
 [display]

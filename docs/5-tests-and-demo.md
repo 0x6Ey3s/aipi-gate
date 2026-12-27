@@ -28,7 +28,7 @@ Run `python -m aipigate live-check`, then look straight, turn your head, and sho
 | What you see | What to change in `config.toml` |
 | --- | --- |
 | Real faces have a live score close to photos | Improve the light first. If photos and faces overlap, set `photo_check = false`: the head turn still works |
-| Real faces well above photos, but below 0.40 | Set `min_live_score` halfway between the two |
+| Real faces well above photos, but below 0.70 | Set `min_live_score` halfway between the two |
 | LEFT and RIGHT are swapped | `mirrored = true` |
 | Employees are not recognised | Register them again in the light of the demonstration, then `--add --night` |
 | A stranger is taken for an employee | Raise `threshold` to 0.55 |

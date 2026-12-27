@@ -52,7 +52,7 @@ class LivenessConfig:
     min_depth: float = 0.20
     attempts: int = 2
     photo_check: bool = True
-    min_live_score: float = 0.40
+    min_live_score: float = 0.70
     mirrored: bool = False
 
 
