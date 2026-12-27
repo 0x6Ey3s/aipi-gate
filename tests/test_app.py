@@ -3,6 +3,7 @@
 import json
 import threading
 import time
+import urllib.error
 import urllib.request
 from dataclasses import replace
 from types import SimpleNamespace
@@ -169,3 +170,18 @@ def test_camera_image_only_during_a_check_and_if_allowed(door, allowed, kind, ex
     image = app._preview()
     assert (image is not None) is expected
     assert image is None or image.startswith(b"\xff\xd8")
+
+
+def test_journal_and_logs_hide_the_names(door):
+    door.hardware.motion.set()
+    wait_until(lambda: door.journal.last())
+    visits = call(door, "/api/journal/7")["visits"]
+    assert visits[0]["decision"] == "granted" and visits[0]["detail"] == "head turn passed"
+    lines = call(door, "/api/logs")["lines"]
+    assert any("[employee]" in line["text"] for line in lines)
+    assert "Ali" not in json.dumps([visits, lines])
+
+
+def test_journal_with_another_period_is_refused(door):
+    with pytest.raises(urllib.error.HTTPError):
+        call(door, "/api/journal/99999")

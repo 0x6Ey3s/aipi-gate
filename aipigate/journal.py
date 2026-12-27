@@ -8,7 +8,7 @@ import os
 import sqlite3
 import time
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TextIO
 
@@ -69,14 +69,15 @@ class Journal:
         with closing(self._connect()) as db:
             return db.execute(f"SELECT {', '.join(_COLUMNS)} FROM visits ORDER BY id DESC LIMIT ?", (count,)).fetchall()
 
-    def today(self, limit: int = 300) -> list[dict]:
-        """Visits and security events of today, newest first, without any name."""
-        start = datetime.now().strftime("%Y-%m-%dT00:00:00")
+    def history(self, days: int, limit: int = 1000) -> list[dict]:
+        """Events of the last `days` days (1 = today), newest first, without any name or photo."""
+        start = (datetime.now() - timedelta(days=days - 1)).strftime("%Y-%m-%dT00:00:00")
+        fields = ("time", "decision", "score", "live_score", "seconds", "detail")
         with closing(self._connect()) as db:
             rows = db.execute(
-                "SELECT time, decision, seconds FROM visits WHERE time >= ? ORDER BY id DESC LIMIT ?", (start, limit)
+                f"SELECT {', '.join(fields)} FROM visits WHERE time >= ? ORDER BY id DESC LIMIT ?", (start, limit)
             ).fetchall()
-        return [{"time": when, "decision": decision, "seconds": seconds} for when, decision, seconds in rows]
+        return [dict(zip(fields, row, strict=True)) for row in rows]
 
     def export(self, file: TextIO) -> int:
         writer = csv.writer(file)

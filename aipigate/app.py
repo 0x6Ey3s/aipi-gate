@@ -10,6 +10,7 @@ from pathlib import Path
 
 import cv2
 
+from . import __version__
 from .camera import Camera, CameraError
 from .config import Config, Secrets
 from .decision import Decision
@@ -17,6 +18,7 @@ from .display import Display, DisplayServer
 from .door import Door, Vision, Visit
 from .hardware import Hardware, night_light
 from .journal import Journal
+from .logs import RecentLogs
 from .people import People
 from .remote import RemoteControl
 from .telegram import AlertSender, TelegramClient
@@ -46,6 +48,10 @@ class App:
         self._armed.set()
         self._camera_ok = True
         self._last_remote_alert = float("-inf")
+        self._started = time.monotonic()
+        self._logs = RecentLogs()
+        logging.getLogger("aipigate").setLevel(logging.INFO)
+        logging.getLogger("aipigate").addHandler(self._logs)
         self._journal = Journal(config.storage.path, config.storage.keep_days)
         self._people = People(config.storage.path / "people")
         self._display = Display()
@@ -61,6 +67,8 @@ class App:
             self._on_order,
             self._on_refused,
             self._status,
+            self._journal.history,
+            lambda: self._logs.lines(self._people.names),
             self._preview,
         )
         self._telegram_ready = secrets.telegram_ready
@@ -81,6 +89,7 @@ class App:
         finally:
             self._server.close()
             self._alerts.close()
+            logging.getLogger("aipigate").removeHandler(self._logs)
 
     def _warm_up(self) -> None:
         self._display.show("wait", "Starting, please wait")
@@ -185,7 +194,9 @@ class App:
             "waiting": self._alerts.waiting,
             "employees": len(self._people.names),
             "temperature": temperature,
-            "visits": self._journal.today(),
+            "uptime": int(time.monotonic() - self._started),
+            "version": __version__,
+            "visits": self._journal.history(days=1, limit=300),
         }
 
     def _preview(self) -> bytes | None:

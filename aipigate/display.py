@@ -47,6 +47,8 @@ class DisplayServer:
         on_order: Callable[[str], str],
         on_refused: Callable[[str, str], None],
         status: Callable[[], dict] = dict,
+        history: Callable[[int], list[dict]] = lambda days: [],
+        logs: Callable[[], list[dict]] = list,
         preview: Callable[[], bytes | None] = lambda: None,
     ):
         pages = {"/": (WEB / "visitor.html").read_bytes(), "/control": (WEB / "control.html").read_bytes()}
@@ -63,6 +65,10 @@ class DisplayServer:
                     self._json(200, display.state())
                 elif self.path == "/api/status":
                     self._json(200, status())
+                elif self.path in ("/api/journal/1", "/api/journal/7", "/api/journal/30"):
+                    self._json(200, {"visits": history(int(self.path.rpartition("/")[2]))})
+                elif self.path == "/api/logs":
+                    self._json(200, {"lines": logs()})
                 elif self.path.partition("?")[0] == "/api/camera.jpg":
                     image = preview()
                     if image is None:

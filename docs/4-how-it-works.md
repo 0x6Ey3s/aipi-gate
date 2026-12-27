@@ -73,6 +73,7 @@ control page is read only and shows no name and no photo, and why the camera ima
 | `aipigate/vision/` | The AI models |
 | `aipigate/camera.py`, `hardware.py` | Webcam, PIR, LDR, LED |
 | `aipigate/telegram.py`, `journal.py`, `display.py`, `remote.py` | Alerts, journal, screen, remote orders |
+| `aipigate/web/` | Visitor's screen and control page |
 | `aipigate/doctor.py`, `report.py`, `cli.py` | Diagnosis, test results, commands |
 
 `decision.py` and `liveness.py` contain no camera or sensor code, so every rule is tested automatically.
