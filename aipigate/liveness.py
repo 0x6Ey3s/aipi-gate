@@ -62,7 +62,8 @@ class HeadTurnTest:
     _STRAIGHT_IMAGES = 4  # images needed to learn the straight position
     _HOLD_IMAGES = 2  # images in a row needed to accept a turn
     _MAX_START_TURN = 0.18  # the head must be roughly straight at the start
-    _CENTRE = 0.10  # back to straight between two turns
+    _CENTRE = 0.13  # back to straight between two turns
+    _REACTION = 1.2  # seconds to react before a turn to the wrong side counts
     _MAX_GAP = 1.0  # seconds without a face: someone may be swapping photos
     _MAX_JUMP = 0.8  # sudden move, in face widths, between two close images
 
@@ -75,6 +76,7 @@ class HeadTurnTest:
         self._straight: HeadPose | None = None
         self._must_centre = False
         self._good = self._wrong = 0
+        self._wrong_from = start
         self._last_seen = start
         self._last_place: tuple[float, float, float] | None = None
         self.status = Status.LOOK_STRAIGHT
@@ -84,6 +86,11 @@ class HeadTurnTest:
     def direction(self) -> Direction | None:
         """The turn to show on the screen, or None when the person must look straight."""
         return self._directions[self._step] if self.status is Status.TURN else None
+
+    @property
+    def coming_back(self) -> bool:
+        """True between two turns, while the head must return to the centre."""
+        return self.status is Status.LOOK_STRAIGHT and self._must_centre
 
     @property
     def finished(self) -> bool:
@@ -101,7 +108,8 @@ class HeadTurnTest:
         if now - self._last_seen > self._MAX_GAP:
             return self.fail("the face disappeared during the test")
         if now > self._deadline:
-            return self.fail("the head did not turn in time")
+            late = "come back to the centre" if self._must_centre else "turn"
+            return self.fail(f"the head did not {late} in time")
         return self.status
 
     def update(self, now: float, pose: HeadPose, centre: tuple[float, float], face_width: float) -> Status:
@@ -142,6 +150,7 @@ class HeadTurnTest:
         self.status, self._must_centre = Status.TURN, False
         self._good = self._wrong = 0
         self._deadline = now + self._config.seconds_per_step
+        self._wrong_from = now + self._REACTION
 
     def _depth(self, moved: float, pose: HeadPose) -> float:
         """Estimate how far the nose stands out, compared with the distance between the eyes.
@@ -158,7 +167,8 @@ class HeadTurnTest:
             moved = -moved
         is_turn = moved >= self._config.turn and self._depth(moved, pose) >= self._config.min_depth
         self._good = self._good + 1 if is_turn else 0
-        self._wrong = self._wrong + 1 if moved <= -self._config.turn else 0
+        is_wrong = moved <= -self._config.turn and now >= self._wrong_from
+        self._wrong = self._wrong + 1 if is_wrong else 0
         if self._wrong >= self._HOLD_IMAGES:
             self.fail("the head turned to the wrong side")
         elif self._good >= self._HOLD_IMAGES:

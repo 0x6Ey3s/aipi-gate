@@ -25,7 +25,7 @@ approach_seconds = 8    # time allowed to come and face the camera
 
 [liveness]
 steps = 2               # number of random head turns
-seconds_per_step = 5
+seconds_per_step = 7
 turn = 0.20             # how far the nose must move between the eyes
 min_depth = 0.20        # how far the nose must stand out: about 0 on a flat photo, 0.4 on a head
 attempts = 2

@@ -87,3 +87,25 @@ def test_mirrored_camera_swaps_the_sides():
 
 def test_directions_are_random():
     assert len({tuple(random_directions(2)) for _ in range(200)}) == 4
+
+
+def test_a_late_reaction_is_forgiven():
+    """The person is still finishing the previous movement when the arrow appears."""
+    test = HeadTurnTest(LivenessConfig(), [LEFT], 0.0)
+    now, asked = 0.0, None
+    while not test.finished:
+        now += 0.2
+        asked = now if asked is None and test.direction else asked
+        yaw = 0 if asked is None else -35 if now - asked < 0.8 else 35
+        test.update(now, measure_pose(points(HEAD, yaw)), (640, 360), 150)
+    assert test.status is Status.PASSED
+
+
+def test_not_coming_back_to_the_centre_is_explained():
+    test = HeadTurnTest(LivenessConfig(), [LEFT, RIGHT], 0.0)
+    now = 0.0
+    while not test.finished:
+        now += 0.2
+        yaw = 35 if test.direction or test.coming_back else 0
+        test.update(now, measure_pose(points(HEAD, yaw)), (640, 360), 150)
+    assert test.status is Status.FAILED and "centre" in test.reason

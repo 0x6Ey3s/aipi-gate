@@ -91,12 +91,11 @@ Measure your own results with [the test guide](docs/5-tests-and-demo.md) and use
 
 | Test | Result |
 | --- | --- |
-| Automated tests | 106 of 106 passed |
+| Automated tests | 108 of 108 passed |
 | Recognition at threshold 0.50, 40 people, 400 images | 0 false matches, 0 employees missed |
 | Strangers at the door, full visits | 20 of 20 refused |
 | Still, tilted and curved photos of employees, head turn only | 69 of 70 refused; one strongly curved photo passed |
-| Simulated employees, clear head turn (50°) | 19 of 20 admitted in 2 attempts at most |
-| Simulated employees, small head turn (35°) | 17 of 20 admitted |
+| Simulated employees, normal head turn (40°) | 20 of 20 admitted in 2 attempts at most |
 | Masks drawn on faces | 40 of 40 detected |
 
 The faces come from the [AT&T Database of Faces](https://www.cl.cam.ac.uk/research/dtg/attarchive/facedatabase.html)

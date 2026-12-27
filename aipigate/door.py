@@ -148,7 +148,13 @@ class Door:
             passed, live_score, detail, image = self._head_turn(found.name)
             visit.live_score, visit.detail = live_score, detail
             visit.image = image if image is not None else visit.image
-            log.info("Live test %d: %s (live score %s) %s", attempt, passed, live_score, detail)
+            log.info(
+                "Live test %d: %s (live score %.2f) %s",
+                attempt,
+                "passed" if passed else "failed",
+                live_score or 0,
+                detail,
+            )
             if passed:
                 visit.decision = Decision.GRANTED
                 return visit
@@ -199,7 +205,9 @@ class Door:
         return True, live, "head turn passed", last_image
 
     def _show_instruction(self, test: HeadTurnTest) -> None:
-        if test.direction is None:
+        if test.coming_back:
+            self._display.show("look", "Good! Now look straight again")
+        elif test.direction is None:
             self._display.show("look", "Look straight at the camera")
         else:
             side = test.direction.value

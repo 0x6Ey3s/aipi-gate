@@ -47,7 +47,7 @@ class RecognitionConfig:
 @dataclass(frozen=True)
 class LivenessConfig:
     steps: int = 2
-    seconds_per_step: float = 5
+    seconds_per_step: float = 7
     turn: float = 0.20
     min_depth: float = 0.20
     attempts: int = 2

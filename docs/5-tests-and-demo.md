@@ -32,7 +32,7 @@ Run `python -m aipigate live-check`, then look straight, turn your head, and sho
 | LEFT and RIGHT are swapped | `mirrored = true` |
 | Employees are not recognised | Register them again in the light of the demonstration, then `--add --night` |
 | A stranger is taken for an employee | Raise `threshold` to 0.55 |
-| "Head did not turn in time" for real people | Ask for a clearer turn, or set `seconds_per_step = 7` |
+| "Head did not turn in time" for real people | Ask for a clearer turn, or set `seconds_per_step = 10` |
 
 Changing `threshold` moves errors from one side to the other. Measure both after every change.
 
