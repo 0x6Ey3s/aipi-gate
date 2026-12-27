@@ -109,3 +109,16 @@ def test_not_coming_back_to_the_centre_is_explained():
         yaw = 35 if test.direction or test.coming_back else 0
         test.update(now, measure_pose(points(HEAD, yaw)), (640, 360), 150)
     assert test.status is Status.FAILED and "centre" in test.reason
+
+
+@pytest.mark.parametrize("start", [-14, 14])
+@pytest.mark.parametrize("back", [-12, 0, 12])
+@pytest.mark.parametrize("directions", [[LEFT, RIGHT], [RIGHT, LEFT], [LEFT, LEFT], [RIGHT, RIGHT]])
+def test_an_imperfect_start_or_return_is_accepted(start, back, directions):
+    test = HeadTurnTest(LivenessConfig(), directions, 0.0)
+    now = 0.0
+    while not test.finished:
+        now += 0.2
+        yaw = {LEFT: 45, RIGHT: -45, None: back if test.coming_back else start}[test.direction]
+        test.update(now, measure_pose(points(HEAD, yaw)), (640, 360), 150)
+    assert test.status is Status.PASSED, test.reason

@@ -121,8 +121,7 @@ class HeadTurnTest:
         if self._straight is None:
             self._learn_straight(now, pose)
         elif self._must_centre:
-            if abs(pose.turn - self._straight.turn) < self._CENTRE:
-                self._begin_turn(now)
+            self._check_return(now, pose)
         else:
             self._check_turn(now, pose)
         return self.status
@@ -144,6 +143,21 @@ class HeadTurnTest:
                 float(np.median([p.turn for p in self._start_poses])),
                 float(np.median([p.width for p in self._start_poses])),
             )
+            self._begin_turn(now)
+
+    def _check_return(self, now: float, pose: HeadPose) -> None:
+        """Accept the return as soon as the head has left the side it was turned to.
+
+        Going a little past the centre is fine. The first position may also have been
+        slightly turned, so a head that is really straight is always accepted.
+        """
+        moved = pose.turn - self._straight.turn
+        if self._directions[self._step - 1] is Direction.RIGHT:
+            moved = -moved
+        is_straight = abs(pose.turn) < self._CENTRE
+        if is_straight:
+            self._straight = pose
+        if is_straight or moved < self._CENTRE:
             self._begin_turn(now)
 
     def _begin_turn(self, now: float) -> None:
