@@ -86,7 +86,8 @@ class Door:
         if found.verdict is Verdict.SEVERAL:
             return Visit(Decision.SEVERAL, detail="one person at a time", image=image)
         if found.verdict is not Verdict.EMPLOYEE:
-            return Visit(Decision.UNKNOWN, score=found.score, detail="face not registered", image=image)
+            detail = "an unknown person is with someone else" if found.in_group else "face not registered"
+            return Visit(Decision.UNKNOWN, score=found.score, detail=detail, image=image)
         return self._check_live(found)
 
     # --- Step 1: wait for a face -------------------------------------------------

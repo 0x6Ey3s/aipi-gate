@@ -68,8 +68,7 @@ class Camera:
                 self._condition.wait(left)
             return self._frame.copy()
 
-    def _open(self) -> cv2.VideoCapture:
-        source = self._config.source
+    def _open(self, source: int | str) -> cv2.VideoCapture:
         if isinstance(source, str) and source.isdigit():
             source = int(source)
         is_device = isinstance(source, int) or str(source).startswith("/dev/")
@@ -83,6 +82,26 @@ class Camera:
             capture.set(cv2.CAP_PROP_FPS, self._config.fps)
         return capture
 
+    @staticmethod
+    def _read(capture: cv2.VideoCapture) -> tuple[bool, np.ndarray | None]:
+        """Read one image. OpenCV raises an error when the webcam is unplugged."""
+        try:
+            return capture.read()
+        except cv2.error:
+            return False, None
+
+    def _open_any(self) -> cv2.VideoCapture:
+        """Open the chosen webcam, or its new number after it was plugged in again."""
+        capture = self._open(self._config.source)
+        if isinstance(self._config.source, int) and not capture.isOpened():
+            for number in range(4):
+                if number != self._config.source:
+                    capture.release()
+                    capture = self._open(number)
+                    if capture.isOpened():
+                        break
+        return capture
+
     def _is_file(self) -> bool:
         source = self._config.source
         return isinstance(source, str) and not source.startswith("/dev/") and Path(source).is_file()
@@ -91,10 +110,10 @@ class Camera:
         delay = 1.0
         is_file = self._is_file()
         while not self._stop.is_set():
-            capture = self._open()
+            capture = self._open_any()
             failures = 0
             while capture.isOpened() and not self._stop.is_set():
-                ok, frame = capture.read()
+                ok, frame = self._read(capture)
                 if not ok or frame is None or frame.size == 0:
                     failures += 1
                     if is_file or failures >= 10:

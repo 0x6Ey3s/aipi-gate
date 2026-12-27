@@ -89,7 +89,8 @@ class App:
             self._watch_camera()
             if self._camera_ok:
                 self._display.show("idle", "Welcome" if self._armed.is_set() else "Alarm off")
-            if self._hardware.wait_for_motion(timeout=1.0) and self._armed.is_set():
+            motion = self._hardware.wait_for_motion(timeout=1.0)
+            if motion and self._armed.is_set() and self._camera_ok:
                 self._handle_visit()
                 self._stop.wait(self._config.storage.pause_seconds)
 

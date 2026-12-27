@@ -60,6 +60,7 @@ class Identification:
     verdict: Verdict
     name: str | None = None
     score: float = 0.0
+    in_group: bool = False
 
 
 def identify_visit(photos: list[list[SeenFace]], config: RecognitionConfig) -> Identification:
@@ -74,7 +75,7 @@ def identify_visit(photos: list[list[SeenFace]], config: RecognitionConfig) -> I
     group = [faces for faces in seen if len(faces) > 1]
     if len(group) >= need:
         stranger = sum(any(face.name is None for face in faces) for faces in group)
-        return Identification(Verdict.UNKNOWN if stranger >= need else Verdict.SEVERAL)
+        return Identification(Verdict.UNKNOWN if stranger >= need else Verdict.SEVERAL, in_group=True)
 
     main = [faces[0] for faces in seen]  # faces are sorted, largest first
     name, votes = Counter(face.name for face in main).most_common(1)[0]
