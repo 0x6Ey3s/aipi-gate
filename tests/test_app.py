@@ -15,10 +15,14 @@ import pytest
 from aipigate import app as app_module
 from aipigate.camera import CameraError
 from aipigate.config import ROOT, Config, DisplayConfig, GpioConfig, Secrets, StorageConfig
+from aipigate.decision import Decision
 from aipigate.journal import Journal
 from aipigate.people import People
 from aipigate.remote import sign
 from tests.test_door import ALI, STRANGER, Scene
+from tests.test_liveness import FLAT
+
+SARA = np.eye(128, dtype=np.float32)[2]
 
 
 class FakeHardware:
@@ -165,10 +169,52 @@ def test_the_font_is_served_by_the_pi(door):
         assert answer.headers["Content-Type"] == "font/woff2" and answer.read(4) == b"wOF2"
 
 
+@pytest.mark.parametrize(
+    ("visitor", "message"),
+    [
+        ({}, "ACCESS GRANTED: Ali"),
+        ({"vectors": (STRANGER,)}, "ACCESS REFUSED: unknown person"),
+        ({"masked": True}, "ACCESS REFUSED: show your face"),
+        ({"vectors": (), "person": True}, "ACCESS REFUSED: show your face"),
+        ({"shape": FLAT, "angle": 0, "live": 0.3}, "ACCESS REFUSED: photo suspected"),
+        ({"live": 0.3}, "ACCESS REFUSED: photo suspected"),
+        ({"angle": 0}, "ACCESS REFUSED: head turn not seen"),
+        ({"vectors": (ALI, STRANGER)}, "One person at a time, please"),
+        ({"vectors": (ALI, SARA)}, "One person at a time, please"),
+    ],
+)
+def test_every_visitor_reads_the_right_message(door, visitor, message):
+    door.app._people.add("Sara", np.array([SARA] * 5))
+    for name, value in visitor.items():
+        setattr(door.scene, name, value)
+    shown = []
+    show = door.app._display.show
+    door.app._display.show = lambda kind, text, **more: (shown.append(text), show(kind, text, **more))
+    door.hardware.motion.set()
+    wait_until(lambda: door.journal.last())
+    results = [text for text in shown if "ACCESS" in text or "One person" in text]
+    assert results == [message]
+
+
+def test_someone_who_arrives_during_the_head_turn_reads_one_at_a_time(door):
+    def detect(image, scene=door.scene, one=door.scene.detect):
+        scene.vectors = (ALI,) if scene.display.state()["step"] < 2 else (ALI, STRANGER)
+        return one(image)
+
+    door.scene.detect = detect
+    door.hardware.motion.set()
+    wait_until(lambda: door.journal.last())
+    assert door.journal.last()[0][2] == "photo"  # the journal keeps the strict decision
+    visit = SimpleNamespace(detail="a second person appeared during the test")
+    assert app_module.screen_message(visit, 0.7) == app_module._SCREEN[Decision.SEVERAL]
+
+
 def test_the_screen_knows_every_message():
     page = (ROOT / "aipigate/web/visitor.html").read_text(encoding="utf-8")
     code = "".join((ROOT / "aipigate" / name).read_text(encoding="utf-8") for name in ("app.py", "door.py"))
-    messages = {text for _, text in app_module._SCREEN.values()} | set(re.findall(r'show\("\w+", "([^"]+)"', code))
+    messages = {text for _, text in (*app_module._SCREEN.values(), app_module._SLOW)} | set(
+        re.findall(r'show\("\w+", "([^"]+)"', code)
+    )
     messages |= {f"Turn your head clearly to your {side}" for side in ("LEFT", "RIGHT")} | {"Welcome", "Alarm off"}
     assert len(messages) >= 12
     assert [text for text in messages if f'"{text}": [' not in page] == []

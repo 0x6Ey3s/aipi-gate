@@ -33,6 +33,21 @@ _SCREEN = {
     Decision.SEVERAL: ("refused", "One person at a time, please"),
     Decision.CAMERA_FAULT: ("refused", "Out of order: call the guard"),
 }
+_SLOW = ("refused", "ACCESS REFUSED: head turn not seen")
+_GROUP = (
+    "an unknown person is with someone else",
+    "a second person appeared during the test",
+    "the face changed during the test",
+)
+
+
+def screen_message(visit: Visit, min_live_score: float) -> tuple[str, str] | None:
+    """What the visitor reads. The journal and Telegram keep the exact decision."""
+    if visit.detail in _GROUP:
+        return _SCREEN[Decision.SEVERAL]
+    if visit.decision is Decision.PHOTO and (visit.live_score or 0) >= min_live_score:
+        return _SLOW  # the skin looks real: a visitor who turned too late, not a photo
+    return _SCREEN.get(visit.decision)
 
 
 class App:
@@ -151,8 +166,9 @@ class App:
     def _report(self, visit: Visit) -> None:
         """Screen first, then journal and alert: the visitor must not wait."""
         decision = visit.decision
-        if decision in _SCREEN:
-            kind, text = _SCREEN[decision]
+        message = screen_message(visit, self._config.liveness.min_live_score)
+        if message:
+            kind, text = message
             self._display.show(kind, f"{text}: {visit.name}" if decision is Decision.GRANTED else text, step=3)
         log.info("DECISION: %s %s (%.1f s) %s", decision.value, visit.name or "", visit.seconds, visit.detail)
         photo = None

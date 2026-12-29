@@ -97,7 +97,7 @@ Measure your own results with [the test guide](docs/5-tests-and-demo.md) and use
 
 | Test | Result |
 | --- | --- |
-| Automated tests | 142 of 142 passed |
+| Automated tests | 154 of 154 passed |
 | Recognition at threshold 0.50, 40 people, 400 images | 0 false matches, 0 employees missed |
 | Strangers at the door, full visits | 20 of 20 refused |
 | Still, tilted and curved photos of employees, head turn only | 69 of 70 refused; one strongly curved photo passed |
