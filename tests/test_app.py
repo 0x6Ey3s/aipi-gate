@@ -1,6 +1,7 @@
 """The complete program, with a fake visitor, fake sensors and recorded alerts."""
 
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -13,7 +14,7 @@ import pytest
 
 from aipigate import app as app_module
 from aipigate.camera import CameraError
-from aipigate.config import Config, DisplayConfig, GpioConfig, Secrets, StorageConfig
+from aipigate.config import ROOT, Config, DisplayConfig, GpioConfig, Secrets, StorageConfig
 from aipigate.journal import Journal
 from aipigate.people import People
 from aipigate.remote import sign
@@ -157,6 +158,20 @@ def test_pages_work_without_internet(door, path):
     with urllib.request.urlopen(f"http://127.0.0.1:{door.app._server.port}{path}", timeout=5) as answer:
         page = answer.read().decode()
     assert "AiPi Gate" in page and "https://" not in page
+
+
+def test_the_font_is_served_by_the_pi(door):
+    with urllib.request.urlopen(f"http://127.0.0.1:{door.app._server.port}/archivo.woff2", timeout=5) as answer:
+        assert answer.headers["Content-Type"] == "font/woff2" and answer.read(4) == b"wOF2"
+
+
+def test_the_screen_knows_every_message():
+    page = (ROOT / "aipigate/web/visitor.html").read_text(encoding="utf-8")
+    code = "".join((ROOT / "aipigate" / name).read_text(encoding="utf-8") for name in ("app.py", "door.py"))
+    messages = {text for _, text in app_module._SCREEN.values()} | set(re.findall(r'show\("\w+", "([^"]+)"', code))
+    messages |= {f"Turn your head clearly to your {side}" for side in ("LEFT", "RIGHT")} | {"Welcome", "Alarm off"}
+    assert len(messages) >= 12
+    assert [text for text in messages if f'"{text}": [' not in page] == []
 
 
 @pytest.mark.parametrize(

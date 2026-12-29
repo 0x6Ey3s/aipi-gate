@@ -60,8 +60,8 @@ python -m aipigate enroll Ahmed     # register an employee, with consent
 python -m aipigate run              # start the door
 ```
 
-Open `http://ADDRESS_OF_THE_PI:8080` on the laptop: it is the visitor's screen, in French or English. The door on the screen
-opens when access is granted. The guard's page is at `/control`: live status, journal
+Open `http://ADDRESS_OF_THE_PI:8080` on the laptop: it is the visitor's screen, in French or English. A 3D head
+shows the movement to do, and the screen opens like a door when access is granted. The guard's page is at `/control`: live status, visits of the day (one network port per hour), journal
 with search and Excel export, and system messages.
 
 ![Control page](docs/images/control.png)
@@ -122,5 +122,5 @@ Run the automated tests with `pip install -r requirements-dev.txt && python -m p
 
 ## Credits
 
-Project by 0x6Ey3s. AI models: OpenCV Zoo (YuNet, SFace, NanoDet), AIZOO and Minivision. Sources and licences are
+Project by 0x6Ey3s. AI models: OpenCV Zoo (YuNet, SFace, NanoDet), AIZOO and Minivision. Font: Archivo (SIL Open Font License). Sources and licences are
 in [models/README.md](models/README.md).

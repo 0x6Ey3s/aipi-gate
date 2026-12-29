@@ -5,167 +5,157 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AiPi Gate</title>
 <style>
-  :root { --steel: #d9dcd8; --steel-low: #bfc4c1; --hole: #8d9592; --ink: #1f2a30; --blue: #0b5394;
-          --green: #08733b; --red: #b01e28; --amber: #f3b61f; --tone: var(--blue); }
+  @font-face { font-family: Archivo; src: url(/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+  /* The page stays white until the decision: the screen is the lamp that lights the visitor's face. */
+  :root { --ink: #10222b; --soft: #51646e; --line: #d5dee2; --blue: #1746c8; --green: #0b7a43; --red: #b81d2a;
+          --fg: var(--ink); --dim: var(--soft); --rule: var(--line); }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
-         background: var(--steel); color: var(--ink);
-         font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", sans-serif; }
-  body[data-kind=granted] { --tone: var(--green); }
-  body[data-kind=refused], body[data-kind=offline] { --tone: var(--red); }
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+         background: #fff; color: var(--fg); font-family: Archivo, "Segoe UI", sans-serif; }
+  body[data-kind=granted], body[data-kind=refused], body[data-kind=offline] { --fg: #fff; --dim: #fff; --rule: rgb(255 255 255 / .38); }
 
-  header { display: flex; align-items: center; gap: 28px; padding: 14px 28px; font-size: 18px; }
-  header strong { font-size: 24px; margin-right: auto; }
-  header a { color: inherit; text-underline-offset: 4px; }
-  header button { font: inherit; color: inherit; background: none; border: 2px solid var(--ink);
-                  border-radius: 4px; padding: 4px 12px; cursor: pointer; }
-  :focus-visible { outline: 4px solid var(--amber); outline-offset: 3px; }
-  #clock { font-variant-numeric: tabular-nums; }
+  header, main, footer { position: relative; }
+  header, footer { z-index: 3; transition: color .3s; }
+  header { display: flex; align-items: center; gap: 26px; padding: 20px 40px; font-size: 17px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; font-size: 23px; font-weight: 700; font-stretch: 112%; }
+  .brand svg { width: 30px; height: 30px; fill: currentColor; }
+  #alarm::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 50%; background: var(--green); }
+  #alarm.off::before { background: #b86e00; }
+  [data-kind=granted] #alarm::before, [data-kind=refused] #alarm::before, [data-kind=offline] #alarm::before { background: #fff; }
+  [data-kind=offline] #alarm { display: none; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 4.6em; text-align: right; }
+  header a { color: inherit; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+  header button { font: inherit; color: inherit; background: none; border: 1.5px solid currentColor; border-radius: 5px; padding: 6px 14px; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  [data-kind=granted] :focus-visible, [data-kind=refused] :focus-visible { outline-color: #fff; }
 
-  /* The door: two perforated steel panels in front of a lit aisle */
-  main { position: relative; overflow: hidden; border-block: 10px solid var(--ink); background: #e9f4f8; }
-  .aisle { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .panel { position: absolute; inset-block: 0; width: 50%; background-color: var(--steel-low);
-           background-image: radial-gradient(circle, var(--hole) 0 3.4px, transparent 4px),
-                             radial-gradient(circle, var(--hole) 0 3.4px, transparent 4px);
-           background-size: 18px 30px; background-position: 0 0, 9px 15px;
-           transition: transform 1.5s cubic-bezier(.6, 0, .2, 1); }
-  .panel.one { left: 0; border-right: 3px solid var(--ink); }
-  .panel.two { right: 0; border-left: 3px solid var(--ink); }
-  .panel::after { content: ""; position: absolute; top: 38%; width: 14px; height: 24%; border-radius: 7px;
-                  background: var(--ink); }
-  .panel.one::after { right: 34px; }
-  .panel.two::after { left: 34px; }
-  [data-kind=granted] .panel.one { transform: translateX(-84%); }
-  [data-kind=granted] .panel.two { transform: translateX(84%); }
+  main { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 0; }
+  .say { align-self: center; padding: 0 0 4vh 40px; z-index: 2; }
+  h1 { margin: 0; font-size: clamp(38px, min(7.4vw, 13.5vh), 132px); line-height: .98; font-weight: 750; font-stretch: 108%;
+       letter-spacing: -.022em; text-wrap: balance; }
+  .say p { margin: 2.6vh 0 0; font-size: clamp(19px, min(2.2vw, 4vh), 36px); line-height: 1.3; color: var(--dim); max-width: 24em; text-wrap: pretty; }
+  .arrow { display: none; width: clamp(80px, 17vh, 180px); margin-bottom: 3vh; fill: var(--blue); }
+  [data-kind=left] .arrow, [data-kind=right] .arrow { display: block; animation: nudge 1.1s ease-in-out infinite alternate; }
+  [data-kind=right] .arrow { --flip: -1; }
+  @keyframes nudge { from { transform: scaleX(var(--flip, 1)) translateX(8%); } to { transform: scaleX(var(--flip, 1)) translateX(-8%); } }
+  .count { display: none; align-items: center; gap: 20px; margin-top: 4vh; max-width: 560px; }
+  .count.run { display: flex; }
+  .count b { font-size: clamp(30px, 6vh, 56px); font-weight: 700; font-variant-numeric: tabular-nums; min-width: .7em; }
+  .count i { flex: 1; height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .count i::after { content: ""; display: block; height: 100%; background: var(--blue); transform-origin: left; }
+  .count.run i::after { animation: drain var(--seconds) linear forwards; }
+  @keyframes drain { to { transform: scaleX(0); } }
 
-  /* The sign: blue circle = do this, red ring = forbidden, green = go */
-  .sign { position: absolute; left: 50%; top: 42%; width: min(50vh, 60vw); aspect-ratio: 1;
-          transform: translate(-50%, -50%); transition: transform .9s, top .9s; }
-  .disc { position: absolute; inset: 5.5%; border-radius: 50%; background: var(--tone); overflow: hidden;
-          box-shadow: 0 0 0 1.1vh #fff; }
-  [data-kind=refused] .disc, [data-kind=offline] .disc { background: #fff; box-shadow: 0 0 0 1.1vh #fff, inset 0 0 0 4vh var(--red); }
-  [data-kind=granted] .sign { top: 28%; transform: translate(-50%, -50%) scale(.5); }
-  [data-kind=granted] .disc { border-radius: 12%; }
-  .disc svg, .disc img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .disc img { object-fit: cover; transform: scaleX(-1); display: none; }
-  .live .disc img { display: block; }
-  .live .head { display: none; }
-  .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-  .ring circle { fill: none; stroke: var(--amber); stroke-width: 5; stroke-dasharray: 100; opacity: 0; }
-  .ring.run circle { opacity: 1; animation: run var(--seconds) linear forwards; }
-  @keyframes run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+  .stage { position: relative; min-height: 0; min-width: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage img { display: none; position: absolute; left: 50%; top: 46%; width: min(66vh, 88%); aspect-ratio: 1; object-fit: cover;
+               border-radius: 50%; transform: translate(-50%, -50%) scaleX(-1); }
+  .live .stage img { display: block; } .live canvas { visibility: hidden; }
 
-  .head { stroke-linecap: round; stroke-linejoin: round; }
-  .skin { fill: #fff; }
-  .mark { fill: none; stroke: var(--tone); stroke-width: 3.4; }
-  [data-kind=refused] .skin, [data-kind=offline] .skin { fill: var(--ink); }
-  [data-kind=refused] .mark, [data-kind=offline] .mark { stroke: #fff; }
-  .features { transition: transform .4s; }
-  [data-kind=left] .features { animation: turn-left 1.8s ease-in-out infinite; }
-  [data-kind=right] .features { animation: turn-right 1.8s ease-in-out infinite; }
-  @keyframes turn-left { 0%, 15% { transform: none; } 55%, 100% { transform: translateX(-11px); } }
-  @keyframes turn-right { 0%, 15% { transform: none; } 55%, 100% { transform: translateX(11px); } }
-  .tick, .bar { display: none; fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
-  [data-kind=granted] .tick { display: block; stroke: #fff; }
-  [data-kind=refused] .bar, [data-kind=offline] .bar { display: block; stroke: var(--red); stroke-linecap: butt; }
-  [data-kind=granted] .head, [data-kind=granted] .disc img { display: none; }
+  /* The decision: the whole screen is a door. It opens on green, or closes in red. */
+  .door { position: fixed; inset: 0; visibility: hidden; overflow: hidden; z-index: 1; }
+  .door i { position: absolute; inset-block: 0; width: 50.1%; }
+  .door i:first-child { left: 0; } .door i:last-child { right: 0; }
+  [data-kind=granted] .door { visibility: visible; background: var(--green); }
+  [data-kind=granted] .door i { background: #fff; animation: open-left .75s cubic-bezier(.7, 0, .2, 1) forwards; }
+  [data-kind=granted] .door i:last-child { animation-name: open-right; }
+  [data-kind=refused] .door, [data-kind=offline] .door { visibility: visible; }
+  [data-kind=refused] .door i { background: var(--red); animation: shut-left .4s cubic-bezier(.5, 0, .1, 1); }
+  [data-kind=refused] .door i:last-child { animation-name: shut-right; }
+  [data-kind=offline] .door i { background: var(--ink); }
+  @keyframes open-left { to { transform: translateX(-100%); } } @keyframes open-right { to { transform: translateX(100%); } }
+  @keyframes shut-left { from { transform: translateX(-100%); } } @keyframes shut-right { from { transform: translateX(100%); } }
+  [data-kind=granted] .say { animation: appear .3s .35s both; }
+  @keyframes appear { from { opacity: 0; } }
+  .mark { display: none; position: absolute; z-index: 2; left: 50%; top: 46%; width: min(56vh, 74%); transform: translate(-50%, -50%);
+          fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: square; }
+  .mark path { stroke-dasharray: 100; animation: trace .55s .35s ease-out both; }
+  @keyframes trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+  [data-kind=granted] .mark.yes, [data-kind=refused] .mark.no { display: block; }
+  [data-kind=granted] canvas, [data-kind=refused] canvas, [data-kind=offline] canvas { visibility: hidden; }
 
-  .arrow { position: absolute; top: 42%; width: min(17vh, 15vw); transform: translateY(-50%); display: none; }
-  .arrow path { fill: var(--blue); stroke: #fff; stroke-width: 5; stroke-linejoin: round; }
-  .arrow.to-left { right: calc(50% + min(28vh, 33vw)); }
-  .arrow.to-right { left: calc(50% + min(28vh, 33vw)); }
-  [data-kind=left] .to-left, [data-kind=right] .to-right { display: block; }
+  footer ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0; padding: 0 40px 30px; list-style: none; }
+  footer li { padding-top: 13px; border-top: 6px solid var(--rule); font-size: clamp(16px, 2.6vh, 23px); color: var(--dim); transition: border-color .3s; }
+  footer li.now { border-color: var(--blue); color: var(--fg); font-weight: 700; }
+  footer li.done { border-color: var(--green); color: var(--fg); }
+  [data-kind=granted] footer li, [data-kind=refused] footer li.now { border-color: #fff; }
 
-  .plate { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); width: max-content;
-           max-width: 92%; margin: 0; padding: .34em .8em .4em; background: var(--tone); color: #fff;
-           border-radius: 6px; font-size: clamp(22px, min(6.4vh, 5.6vw), 64px); line-height: 1.1; text-align: center; text-wrap: balance; }
-
-  ol { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0; list-style: none; }
-  li { padding: 14px 28px 16px; font-size: clamp(17px, 2.7vh, 24px); border-top: 8px solid transparent; color: #48555c; }
-  li + li { border-left: 2px solid var(--steel-low); }
-  li.now { border-top-color: var(--tone); color: var(--ink); font-weight: 700; }
-  li.done { border-top-color: var(--green); color: var(--ink); }
-
-  @media (max-width: 640px) { header { gap: 14px; padding: 10px 14px; font-size: 16px; } #alarm { display: none; }
-    li { padding: 10px 12px; font-size: 15px; } }
+  @media (max-width: 760px), (max-aspect-ratio: 1) {
+    header { padding: 14px 20px; gap: 16px; font-size: 16px; flex-wrap: wrap; } #clock { display: none; }
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    .stage { grid-row: 1; } .say { padding: 0 20px 3vh; } h1 { font-size: clamp(36px, 11vw, 96px); }
+    .arrow { width: 84px; margin-bottom: 12px; } footer ol { padding: 0 20px 18px; gap: 8px; } footer li { font-size: 15px; }
+  }
+  @media (max-width: 480px) { #alarm, .brand svg { display: none; } header { gap: 12px; font-size: 15px; } .brand { font-size: 20px; } header button { padding: 6px 10px; } }
   @media (prefers-reduced-motion: reduce) {
-    .panel, .sign, .features { transition: none; }
-    [data-kind=left] .features { animation: none; transform: translateX(-11px); }
-    [data-kind=right] .features { animation: none; transform: translateX(11px); } }
+    .arrow, .say, .mark path { animation: none !important; } .arrow { transform: scaleX(var(--flip, 1)); }
+    .door i { animation-duration: .01s !important; }
+  }
 </style>
 </head>
 <body data-kind="wait">
 <header>
-  <strong>AiPi Gate</strong>
+  <span class="brand"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 1H13V29H1ZM17 1H29V29H17ZM9 13V17H11V13ZM19 13V17H21V13Z" fill-rule="evenodd"/></svg>AiPi Gate</span>
   <span id="alarm"></span>
   <time id="clock"></time>
   <a href="/control" data-t="Control page"></a>
   <button id="language" type="button"></button>
 </header>
 
-<main>
-  <svg class="aisle" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path fill="#f7fcfe" d="M0 0H1200L720 210H480Z"/><path fill="#c9d6db" d="M0 600H1200L720 390H480Z"/>
-    <path fill="#fff" d="M480 210H720V390H480Z"/>
-    <g fill="#26343b"><path d="M0 0L480 210V390L0 600Z"/><path d="M1200 0L720 210V390L1200 600Z"/></g>
-    <g stroke="#4f626b" stroke-width="3" fill="none">
-      <path d="M160 70V530M290 127V473M390 171V429M1040 70V530M910 127V473M810 171V429"/>
-      <path d="M0 150L480 255M0 300H480M0 450L480 345M1200 150L720 255M1200 300H720M1200 450L720 345"/></g>
-    <g stroke="#a9b8be" stroke-width="2"><path d="M600 390V600M540 390L300 600M660 390L900 600M440 408H760M330 456H870M170 526H1030"/></g>
-    <g fill="#5fd38d"><circle cx="80" cy="122" r="6"/><circle cx="110" cy="129" r="6"/><circle cx="220" cy="230" r="5"/><circle cx="240" cy="233" r="5"/><circle cx="80" cy="370" r="6"/><circle cx="340" cy="262" r="4"/><circle cx="430" cy="330" r="3"/><circle cx="1120" cy="122" r="6"/><circle cx="1090" cy="129" r="6"/><circle cx="980" cy="360" r="5"/><circle cx="860" cy="262" r="4"/><circle cx="770" cy="330" r="3"/><circle cx="1120" cy="420" r="6"/></g>
-  </svg>
-  <div class="panel one"></div>
-  <div class="panel two"></div>
-  <svg class="arrow to-left" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 50L52 10V32H92V68H52V90Z"/></svg>
-  <svg class="arrow to-right" viewBox="0 0 100 100" aria-hidden="true"><path d="M92 50L48 10V32H8V68H48V90Z"/></svg>
-  <div class="sign" id="sign">
-    <div class="disc">
-      <img id="camera" alt="">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <g class="head">
-          <path class="skin" d="M18 100C20 82 34 76 42 74V68H58V74C66 76 80 82 82 100Z"/>
-          <ellipse class="skin" cx="50" cy="45" rx="23" ry="29"/>
-          <g class="features"><path class="mark" d="M41 40V42M59 40V42M50 42L47.5 52H51.5M43 60Q50 65 57 60"/></g>
-        </g>
-        <path class="tick" d="M28 52L44 68L74 34"/>
-        <path class="bar" d="M17 17L83 83"/>
-      </svg>
-    </div>
-    <svg class="ring" id="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="100"/></svg>
+<main id="main">
+  <div class="door" aria-hidden="true"><i></i><i></i></div>
+  <div class="say">
+    <svg class="arrow" viewBox="0 0 100 70" aria-hidden="true"><path d="M0 35L38 0V22H100V48H38V70Z"/></svg>
+    <div role="status"><h1 id="title"></h1><p id="more"></p></div>
+    <div class="count" id="count" aria-hidden="true"><b id="left"></b><i></i></div>
   </div>
-  <p class="plate" id="text" role="status"></p>
+  <div class="stage">
+    <canvas id="head" aria-hidden="true"></canvas>
+    <img id="camera" alt="">
+    <svg class="mark yes" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="100" d="M12 54L38 80L88 24"/></svg>
+    <svg class="mark no" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="100" d="M18 18L82 82"/><path pathLength="100" d="M82 18L18 82"/></svg>
+  </div>
 </main>
 
-<ol id="steps"><li data-t="1. Your face"></li><li data-t="2. Live person"></li><li data-t="3. Decision"></li></ol>
+<footer><ol id="steps"><li data-t="Your face"></li><li data-t="Live person"></li><li data-t="Decision"></li></ol></footer>
 
 <script>
   // The screen faces the visitor: "left" on the screen is also the visitor's left.
-  const french = {
-    "Control page": "Page de contrôle", "1. Your face": "1. Votre visage", "2. Live person": "2. Personne réelle",
-    "3. Decision": "3. Décision", "Alarm on": "Alarme activée", "Alarm off": "Alarme désactivée",
-    "Welcome": "Bienvenue", "Starting, please wait": "Démarrage, veuillez patienter",
-    "Please face the camera": "Regardez la caméra", "Look straight at the camera": "Regardez droit vers la caméra",
-    "Uncover your face and look at the camera": "Découvrez votre visage et regardez la caméra",
-    "Turn your head clearly to your LEFT": "Tournez bien la tête à GAUCHE",
-    "Turn your head clearly to your RIGHT": "Tournez bien la tête à DROITE",
-    "Good! Now look straight again": "Très bien ! Regardez à nouveau tout droit",
-    "Let's try again. Look straight at the camera": "On recommence. Regardez droit vers la caméra",
-    "ACCESS GRANTED": "ACCÈS AUTORISÉ", "ACCESS REFUSED": "ACCÈS REFUSÉ",
-    "ACCESS REFUSED: show your face": "ACCÈS REFUSÉ : montrez votre visage",
-    "One person at a time, please": "Une seule personne à la fois, svp",
-    "Out of order: call the guard": "Hors service : appelez le gardien",
-    "No connection with the Raspberry Pi": "Pas de connexion avec le Raspberry Pi",
+  const words = {
+    "Control page": "Page de contrôle", "Your face": "Votre visage", "Live person": "Personne réelle", "Decision": "Décision",
+    "Alarm on": "Alarme activée", "Alarm off": "Alarme désactivée",
+  };
+  // Message of the program: English title, English detail, French title, French detail.
+  const messages = {
+    "Welcome": ["Welcome", "Come to the door. The camera will check your face.", "Bienvenue", "Approchez de la porte. La caméra vérifiera votre visage."],
+    "Alarm off": ["Alarm off", "The door does not check visitors at the moment.", "Alarme désactivée", "La porte ne contrôle pas les visiteurs pour le moment."],
+    "Starting, please wait": ["Starting", "The sensors are getting ready. This takes about one minute.", "Démarrage", "Les capteurs se préparent. Cela prend environ une minute."],
+    "Please face the camera": ["Look at the camera", "Stand alone in front of the door.", "Regardez la caméra", "Placez-vous seul devant la porte."],
+    "Look straight at the camera": ["Look straight ahead", "Keep your face towards the camera.", "Regardez tout droit", "Gardez le visage face à la caméra."],
+    "Uncover your face and look at the camera": ["Uncover your face", "Take off your mask, then look at the camera.", "Découvrez votre visage", "Retirez votre masque, puis regardez la caméra."],
+    "Turn your head clearly to your LEFT": ["Turn your head left", "Move only your head, not your shoulders.", "Tournez la tête à gauche", "Bougez seulement la tête, pas les épaules."],
+    "Turn your head clearly to your RIGHT": ["Turn your head right", "Move only your head, not your shoulders.", "Tournez la tête à droite", "Bougez seulement la tête, pas les épaules."],
+    "Good! Now look straight again": ["Very good", "Now look straight at the camera again.", "Très bien", "Regardez à nouveau droit vers la caméra."],
+    "Let's try again. Look straight at the camera": ["Let's try again", "Look straight at the camera.", "On recommence", "Regardez droit vers la caméra."],
+    "ACCESS GRANTED": ["Access granted", "You can come in.", "Accès autorisé", "Vous pouvez entrer."],
+    "ACCESS REFUSED": ["Access refused", "Please ask the guard.", "Accès refusé", "Adressez-vous au gardien."],
+    "ACCESS REFUSED: show your face": ["Access refused", "Show your face, then try again.", "Accès refusé", "Montrez votre visage, puis réessayez."],
+    "One person at a time, please": ["One person at a time", "Come to the door alone.", "Une personne à la fois", "Présentez-vous seul devant la porte."],
+    "Out of order: call the guard": ["Out of order", "Please call the guard.", "Hors service", "Appelez le gardien."],
+    "No connection with the Raspberry Pi": ["No connection", "The Raspberry Pi does not answer.", "Pas de connexion", "Le Raspberry Pi ne répond pas."],
   };
   const $ = (id) => document.getElementById(id);
   let language = navigator.language.startsWith("fr") ? "fr" : "en";
   try { language = localStorage.getItem("language") || language; } catch {}
-  let state = { kind: "wait", text: "Starting, please wait", step: 0, seconds: 0, number: -1 }, shown = null;
+  let state = { kind: "wait", text: "Starting, please wait", step: 0, seconds: 0, number: -1 }, shown = null, moved = null, since = 0;
+  const translate = (text) => language === "fr" ? words[text] ?? text : text;
 
-  function translate(text) {
-    if (language !== "fr") return text;
-    if (text.startsWith("ACCESS GRANTED: ")) return `ACCÈS AUTORISÉ : ${text.slice(16)}`;
-    return french[text] ?? text;
+  function message(text) {
+    const granted = "ACCESS GRANTED: ", name = text.startsWith(granted) ? text.slice(granted.length) : "";
+    const [title, more, titre, suite] = messages[name ? "ACCESS GRANTED" : text] ?? [text, "", text, ""];
+    const answer = language === "fr" ? [titre, suite] : [title, more];
+    if (name) answer[1] = language === "fr" ? `Bonjour ${name}, vous pouvez entrer.` : `Hello ${name}, you can come in.`;
+    return answer;
   }
   function draw() {
     const key = `${state.number}${state.kind}${language}`;
@@ -173,18 +163,23 @@
     shown = key;
     document.documentElement.lang = language;
     document.body.dataset.kind = state.kind;
-    $("text").textContent = translate(state.text);
-    $("alarm").textContent = translate(state.text === "Alarm off" ? "Alarm off" : "Alarm on");
+    [$("title").textContent, $("more").textContent] = message(state.text);
+    const off = state.text === "Alarm off";
+    $("alarm").textContent = translate(off ? "Alarm off" : "Alarm on");
+    $("alarm").className = off ? "off" : "";
     $("language").textContent = language === "fr" ? "English" : "Français";
     document.querySelectorAll("[data-t]").forEach((part) => { part.textContent = translate(part.dataset.t); });
     [...$("steps").children].forEach((item, index) => {
       item.className = index + 1 === state.step ? "now" : index + 1 < state.step && state.kind !== "refused" ? "done" : "";
     });
-    $("ring").classList.remove("run");
-    if (state.seconds) {
-      $("ring").style.setProperty("--seconds", `${state.seconds}s`);
-      void $("ring").getBoundingClientRect();  // restart the countdown
-      $("ring").classList.add("run");
+    if (state.number !== moved) {  // a new message, not only a new language: restart the countdown
+      moved = state.number; since = performance.now();
+      $("count").classList.remove("run");
+      if (state.seconds) {
+        $("count").style.setProperty("--seconds", `${state.seconds}s`);
+        void $("count").offsetWidth;
+        $("count").classList.add("run");
+      }
     }
   }
   async function refresh() {
@@ -200,14 +195,126 @@
   // Camera image, only if show_camera is on and only during a check.
   function preview() {
     if (!["look", "left", "right"].includes(state.kind)) {
-      $("sign").classList.remove("live");
+      $("main").classList.remove("live");
       return setTimeout(preview, 200);
     }
     const image = new Image();
-    image.onload = () => { $("camera").src = image.src; $("sign").classList.add("live"); setTimeout(preview, 120); };
-    image.onerror = () => { $("sign").classList.remove("live"); setTimeout(preview, 1500); };
+    image.onload = () => { $("camera").src = image.src; $("main").classList.add("live"); setTimeout(preview, 120); };
+    image.onerror = () => { $("main").classList.remove("live"); setTimeout(preview, 1500); };
     image.src = `/api/camera.jpg?${Date.now()}`;
   }
+
+  // A head made of horizontal slices, like a depth scan. It shows the movement to do.
+  const line = (points, y) => {
+    let i = 1;
+    while (i < points.length - 1 && y < points[i][0]) i++;
+    const [y0, v0] = points[i - 1], [y1, v1] = points[i], k = Math.min(1, Math.max(0, (y - y0) / (y1 - y0)));
+    return v0 + (v1 - v0) * k;
+  };
+  const curve = (points) => (y) => {  // rounded: average of the line around y, narrower near the top and the chin
+    const reach = Math.min(.09, (1 - Math.abs(y)) * .8);
+    let sum = 0;
+    for (let k = -3; k <= 3; k++) sum += line(points, y + reach * k / 3);
+    return sum / 7;
+  };
+  const wide = curve([[1, 0], [.985, .15], [.95, .28], [.88, .42], [.76, .555], [.6, .655], [.42, .71], [.2, .73], [0, .72], [-.2, .69], [-.4, .65], [-.58, .585], [-.74, .49], [-.86, .39], [-.94, .3], [-1, .19]]);
+  const front = curve([[1, 0], [.985, .19], [.95, .35], [.88, .52], [.76, .67], [.6, .775], [.42, .82], [.2, .81], [0, .79], [-.2, .79], [-.4, .785], [-.58, .77], [-.74, .755], [-.86, .72], [-.94, .64], [-1, .5]]);
+  const back = curve([[1, 0], [.95, .4], [.88, .58], [.76, .74], [.6, .86], [.42, .92], [.2, .92], [0, .85], [-.2, .72], [-.4, .56], [-.6, .42], [-1, .2]]);
+  const nose = curve([[.24, 0], [.14, .05], [0, .13], [-.12, .22], [-.2, .245], [-.26, .13], [-.31, 0]]);
+  const bump = (value, width) => Math.exp(-((value / width) ** 2));
+  const AROUND = 72, SLICES = 58, rings = [];
+  for (let s = 0; s <= SLICES; s++) {
+    const y = 1 - 2 * Math.pow(s / SLICES, .97), ring = [];
+    for (let a = 0; a <= AROUND; a++) {
+      const angle = (a / AROUND - .5) * 2 * Math.PI, sin = Math.sin(angle), cos = Math.cos(angle), near = Math.abs(angle);
+      const face = cos > 0;
+      let x = wide(y) * Math.sign(sin) * Math.abs(sin) ** .86, z = (face ? front(y) : back(y)) * Math.sign(cos) * Math.abs(cos) ** (face ? .8 : .95);
+      if (face) {
+        z += nose(y) * bump(angle, .17 + .05 * bump(y + .2, .08));
+        z += .045 * bump(y - .25, .07) * bump(near - .4, .32) - .115 * bump(y - .09, .1) * bump(near - .44, .2);
+        z += .05 * bump(y + .16, .16) * bump(near - .72, .22);
+        z += (.055 * bump(y + .47, .045) + .06 * bump(y + .59, .05) - .03 * bump(y + .53, .025)) * bump(angle, .3);
+        z += .05 * bump(y + .82, .1) * bump(angle, .32);
+      }
+      x += Math.sign(sin) * .085 * bump(near - 1.72, .12) * bump(y - .04, .17);  // ears
+      ring.push([x, y, z]);
+    }
+    rings.push(ring);
+  }
+  const body = [];
+  for (let s = 0; s <= 24; s++) {
+    const k = s / 24, slope = Math.max(0, (k - .34) / .66), ring = [];
+    const width = .4 + 1.12 * slope ** .55, depth = .4 + .2 * slope ** .7;
+    for (let a = 0; a <= AROUND; a++) {
+      const angle = (a / AROUND - .5) * 2 * Math.PI;
+      ring.push([width * Math.sin(angle), -.72 - 1.1 * k, depth * Math.cos(angle) - .12]);
+    }
+    body.push(ring);
+  }
+  const canvas = $("head"), pen = canvas.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  let turn = 0;
+  const TILT = .13;
+
+  function mesh(source, angle, size, cx, cy, fade) {
+    const c = Math.cos(angle), s = Math.sin(angle), ct = Math.cos(TILT), st = Math.sin(TILT);
+    const seen = source.map((ring) => ring.map(([x, y, z]) => {
+      const x1 = x * c + z * s, z1 = z * c - x * s, y1 = y * ct + z1 * -st, z2 = z1 * ct + y * st, scale = size * 5 / (5 - z2);
+      return [cx + x1 * scale, cy - y1 * scale, x1, y1, z2];
+    }));
+    for (let i = 0; i < seen.length - 1; i++) for (let a = 0; a < AROUND; a++) {
+      const p = seen[i][a], q = seen[i][a + 1], r = seen[i + 1][a + 1], t = seen[i + 1][a];
+      const ux = r[2] - p[2], uy = r[3] - p[3], uz = r[4] - p[4], vx = q[2] - t[2], vy = q[3] - t[3], vz = q[4] - t[4];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const length = Math.hypot(nx, ny, nz) || 1; nx /= length; ny /= length; nz /= length;
+      if (nz <= -.02) continue;
+      const light = Math.max(0, -.45 * nx + .5 * ny + .74 * nz), k = fade(i / seen.length);
+      const shade = 1 - (1 - light) * .62 * k;
+      pen.fillStyle = pen.strokeStyle = `rgb(${23 + 225 * shade | 0} ${70 + 181 * shade | 0} ${200 + 55 * shade | 0})`;
+      pen.lineWidth = .8;
+      pen.beginPath(); pen.moveTo(p[0], p[1]); pen.lineTo(q[0], q[1]); pen.lineTo(r[0], r[1]); pen.lineTo(t[0], t[1]); pen.closePath();
+      pen.fill(); pen.stroke();
+      pen.strokeStyle = `rgb(23 70 200 / ${(.2 + .75 * (1 - light)) * k})`;
+      pen.lineWidth = size * (.0035 + .011 * (1 - light));
+      pen.beginPath(); pen.moveTo(p[0], p[1]); pen.lineTo(q[0], q[1]); pen.stroke();
+    }
+  }
+  // A dial around the neck: the coloured part is where the nose must point.
+  function dial(size, cx, cy, side, part) {
+    const ct = Math.sin(TILT + .16);
+    for (let d = -90; d <= 90; d += 5) for (const sign of [1, -1]) {
+      if ((sign === 1) !== part) continue;
+      const angle = d * Math.PI / 180, target = sign === 1 && side && d * side >= 20 && d * side <= 55;
+      const from = 1.42 * size, to = (target ? 1.66 : d % 15 ? 1.48 : 1.54) * size, x = Math.sin(angle), y = Math.cos(angle) * ct * sign;
+      pen.strokeStyle = target ? "#1746c8" : "#b4c2c9";
+      pen.lineWidth = target ? size * .034 : size * .011;
+      pen.beginPath(); pen.moveTo(cx + x * from, cy + y * from); pen.lineTo(cx + x * to, cy + y * to); pen.stroke();
+    }
+  }
+  let before = 0;
+  function animate(now) {
+    requestAnimationFrame(animate);
+    if (now - before < 30 || document.hidden) return;
+    before = now;
+    if (getComputedStyle(canvas).visibility === "hidden") return;
+    const box = canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(box.width * ratio) || canvas.height !== Math.round(box.height * ratio)) {
+      canvas.width = Math.round(box.width * ratio); canvas.height = Math.round(box.height * ratio);
+    }
+    const side = { left: -1, right: 1 }[state.kind] ?? 0, time = (now - since) / 1000;
+    let goal = 0;
+    if (side) { const beat = time % 2.6; goal = still.matches || (beat > .35 && beat < 1.9) ? side * .68 : 0; }
+    else if (["idle", "wait"].includes(state.kind) && !still.matches) goal = Math.sin(now / 1900) * .3;
+    turn += (goal - turn) * (still.matches ? 1 : .13);
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    pen.clearRect(0, 0, box.width, box.height);
+    const size = Math.min(box.height / 3.0, box.width / 3.5), cx = box.width / 2, cy = box.height * .5 - size * .32;
+    const low = cy + size * 1.2;
+    dial(size, cx, low, side, false);
+    mesh(body, turn * .12, size, cx, cy, (k) => Math.min(1, (1 - k) * 1.7));
+    mesh(rings, turn, size, cx, cy, () => 1);
+    dial(size, cx, low, side, true);
+  }
+
   $("language").onclick = () => {
     language = language === "fr" ? "en" : "fr";
     try { localStorage.setItem("language", language); } catch {}
@@ -215,9 +322,10 @@
   };
   function tick() {
     $("clock").textContent = new Date().toLocaleTimeString(language === "fr" ? "fr-FR" : "en-GB");
-    setTimeout(tick, 1000);
+    $("left").textContent = Math.max(0, Math.ceil(state.seconds - (performance.now() - since) / 1000));
+    setTimeout(tick, 200);
   }
-  draw(); tick(); refresh(); preview();
+  draw(); tick(); refresh(); preview(); requestAnimationFrame(animate);
 </script>
 </body>
 </html>

@@ -51,7 +51,12 @@ class DisplayServer:
         logs: Callable[[], list[dict]] = list,
         preview: Callable[[], bytes | None] = lambda: None,
     ):
-        pages = {"/": (WEB / "visitor.html").read_bytes(), "/control": (WEB / "control.html").read_bytes()}
+        html = "text/html; charset=utf-8"  # everything is local: the door may have no Internet
+        pages = {
+            "/": ((WEB / "visitor.html").read_bytes(), html),
+            "/control": ((WEB / "control.html").read_bytes(), html),
+            "/archivo.woff2": ((WEB / "archivo.woff2").read_bytes(), "font/woff2"),
+        }
 
         class Handler(BaseHTTPRequestHandler):
             timeout = 10
@@ -60,7 +65,7 @@ class DisplayServer:
 
             def do_GET(self) -> None:
                 if self.path in pages:
-                    self._answer(200, pages[self.path], "text/html; charset=utf-8")
+                    self._answer(200, *pages[self.path])
                 elif self.path == "/api/state":
                     self._json(200, display.state())
                 elif self.path == "/api/status":
