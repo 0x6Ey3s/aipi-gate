@@ -27,9 +27,9 @@ log = logging.getLogger(__name__)
 
 _SCREEN = {
     Decision.GRANTED: ("granted", "ACCESS GRANTED"),
-    Decision.UNKNOWN: ("refused", "ACCESS REFUSED"),
+    Decision.UNKNOWN: ("refused", "ACCESS REFUSED: unknown person"),
     Decision.HIDDEN: ("refused", "ACCESS REFUSED: show your face"),
-    Decision.PHOTO: ("refused", "ACCESS REFUSED"),
+    Decision.PHOTO: ("refused", "ACCESS REFUSED: photo suspected"),
     Decision.SEVERAL: ("refused", "One person at a time, please"),
     Decision.CAMERA_FAULT: ("refused", "Out of order: call the guard"),
 }

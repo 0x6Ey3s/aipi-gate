@@ -138,9 +138,10 @@
     "Good! Now look straight again": ["Very good", "Now look straight at the camera again.", "Très bien", "Regardez à nouveau droit vers la caméra."],
     "Let's try again. Look straight at the camera": ["Let's try again", "Look straight at the camera.", "On recommence", "Regardez droit vers la caméra."],
     "ACCESS GRANTED": ["Access granted", "You can come in.", "Accès autorisé", "Vous pouvez entrer."],
-    "ACCESS REFUSED": ["Access refused", "Please ask the guard.", "Accès refusé", "Adressez-vous au gardien."],
-    "ACCESS REFUSED: show your face": ["Access refused", "Show your face, then try again.", "Accès refusé", "Montrez votre visage, puis réessayez."],
-    "One person at a time, please": ["One person at a time", "Come to the door alone.", "Une personne à la fois", "Présentez-vous seul devant la porte."],
+    "ACCESS REFUSED: unknown person": ["Unknown person", "You are not registered. Please ask the guard.", "Personne inconnue", "Vous n'êtes pas enregistré. Adressez-vous au gardien."],
+    "ACCESS REFUSED: show your face": ["Face hidden", "Please uncover your face and try again.", "Visage caché", "Découvrez votre visage et réessayez."],
+    "ACCESS REFUSED: photo suspected": ["Photo suspected", "Please show your real face and turn your head when asked.", "Photo suspectée", "Montrez votre vrai visage et tournez la tête quand on vous le demande."],
+    "One person at a time, please": ["More than one person", "Please come one at a time.", "Plusieurs personnes", "Présentez-vous une par une."],
     "Out of order: call the guard": ["Out of order", "Please call the guard.", "Hors service", "Appelez le gardien."],
     "No connection with the Raspberry Pi": ["No connection", "The Raspberry Pi does not answer.", "Pas de connexion", "Le Raspberry Pi ne répond pas."],
   };
@@ -154,7 +155,7 @@
     const granted = "ACCESS GRANTED: ", name = text.startsWith(granted) ? text.slice(granted.length) : "";
     const [title, more, titre, suite] = messages[name ? "ACCESS GRANTED" : text] ?? [text, "", text, ""];
     const answer = language === "fr" ? [titre, suite] : [title, more];
-    if (name) answer[1] = language === "fr" ? `Bonjour ${name}, vous pouvez entrer.` : `Hello ${name}, you can come in.`;
+    if (name) answer[1] = language === "fr" ? `Bienvenue, ${name} !` : `Welcome, ${name}!`;
     return answer;
   }
   function draw() {
